@@ -3,6 +3,7 @@ import { createHash, timingSafeEqual } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { prompt, canonicalizeTerms } from './prompt.mjs';
+import { englishPrompt, canonicalizeEnglish } from './english-prompt.mjs';
 import { readSse } from './sse.mjs';
 
 const ENDPOINT = 'https://api.muzeai.top/v1/chat/completions';
@@ -55,7 +56,10 @@ export function createApp({ key, cloud, fetchUpstream = fetch, firstTimeout = 60
     const port = req.socket.localPort;
     const host = `127.0.0.1:${port}`;
     if (!cloud && req.headers.host !== host) return json(res, 403, '请通过启动窗口显示的本地地址打开网页。');
-    if (cloud && req.method === 'GET' && req.url === '/api/health') return json(res, 200, 'ok');
+    if (cloud && req.method === 'GET' && req.url === '/api/health') {
+      res.setHeader('X-Anran-Translation-Targets', 'mn, en');
+      return json(res, 200, 'ok');
+    }
     if (!cloud && req.method === 'GET' && assets.has(req.url)) {
       const [body, type] = assets.get(req.url);
       res.writeHead(200, { 'Content-Type': type });
@@ -84,6 +88,8 @@ export function createApp({ key, cloud, fetchUpstream = fetch, firstTimeout = 60
     let body;
     try { body = await readBody(req); }
     catch (status) { if (!res.destroyed) json(res, status, status === 413 ? '原文过长，请分段翻译。' : '请求格式不正确。'); return; }
+    const target = body?.target ?? 'mn';
+    if (target !== 'mn' && target !== 'en') return json(res, 400, '当前服务不支持该翻译方向。');
     const text = body?.text;
     if (typeof text !== 'string' || !text.trim()) return json(res, 400, '请先输入需要翻译的中文。');
     let chars = 0;
@@ -119,7 +125,7 @@ export function createApp({ key, cloud, fetchUpstream = fetch, firstTimeout = 60
         method: 'POST', redirect: 'error', signal: controller.signal,
         headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json', Accept: 'text/event-stream' },
         body: JSON.stringify({ model: 'gpt-6-luna', stream: true,
-          messages: [{ role: 'system', content: prompt }, { role: 'user', content: text }] }),
+          messages: [{ role: 'system', content: target === 'en' ? englishPrompt : prompt }, { role: 'user', content: text }] }),
       });
       if (!upstream.ok) {
         void upstream.body?.cancel().catch(() => {});
@@ -136,7 +142,8 @@ export function createApp({ key, cloud, fetchUpstream = fetch, firstTimeout = 60
       for await (const frame of readSse(upstream.body)) {
         if (frame.data.trim() === '[DONE]') {
           if (!nonblank || !stopped) return fail(502, 'Muze AI 未返回完整译文，请重试。');
-          send('done', { text: canonicalizeTerms(parts.join('')) });
+          const translated = parts.join('');
+          send('done', { text: target === 'en' ? canonicalizeEnglish(translated, text) : canonicalizeTerms(translated) });
           return res.end();
         }
         const item = JSON.parse(frame.data);

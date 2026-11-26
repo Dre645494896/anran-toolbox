@@ -13,10 +13,12 @@ const profile = await mkdtemp(join(tmpdir(), 'mongolian-browser-'));
 const encoder = new TextEncoder();
 let endStream;
 const server = createApp({ key: 'browser-test-only', fetchUpstream: async (_url, { body }) => {
-  const input = JSON.parse(body).messages[1].content;
+  const [system, user] = JSON.parse(body).messages;
+  const input = user.content;
+  const content = system.content.includes('中文到英文') ? 'Hello, Anran!' : 'Сайн байна уу?\n';
   if (input === '鉴权测试') return new Response(null, { status: 401 });
   return new Response(new ReadableStream({ start(controller) {
-    controller.enqueue(encoder.encode('data: {"choices":[{"delta":{"content":"Сайн байна уу?\u005cn"}}]}\n\n'));
+    controller.enqueue(encoder.encode(`data: ${JSON.stringify({ choices: [{ delta: { content } }] })}\n\n`));
     endStream = () => {
       if (input !== '断流测试') controller.enqueue(encoder.encode('data: {"choices":[{"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n'));
       controller.close();
@@ -92,6 +94,17 @@ try {
   await evaluate("navigator.clipboard.writeText = async () => { throw new Error('clipboard denied'); }; document.querySelector('#copy').click();");
   await eventually(async () => (await status()).includes('手动复制'));
   assert.ok(await evaluate("document.querySelector('#output').selectionEnd > 0"));
+  await evaluate(`document.querySelector('[data-tool=en]').click()`);
+  assert.equal(await evaluate("document.querySelector('#output').lang"), 'en');
+  await start('你好，安然！');
+  await eventually(async () => (await status()) === '正在翻译…');
+  await evaluate(`document.querySelector('[data-tool=mn]').click()`);
+  assert.equal(await evaluate("document.querySelector('#output').value"), 'Сайн байна уу?\n');
+  endStream();
+  await evaluate(`document.querySelector('[data-tool=en]').click()`);
+  await eventually(async () => (await status()) === '翻译完成');
+  assert.equal(await evaluate("document.querySelector('#output').value"), 'Hello, Anran!');
+  await evaluate(`document.querySelector('[data-tool=mn]').click()`);
   await start('断流测试');
   await eventually(async () => (await status()) === '正在翻译…');
   endStream();
@@ -103,6 +116,7 @@ try {
   assert.equal(await disabled(), true);
   await cdp('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: false });
   assert.equal(await columns(), 1);
+  assert.ok(await evaluate('document.documentElement.scrollWidth <= innerWidth'));
   console.log('Browser checks passed: paste, streamed text before completion, copy, interrupted translation, authentication error, and responsive layout.');
   await cdp('Browser.close').catch(() => {});
 } finally {
