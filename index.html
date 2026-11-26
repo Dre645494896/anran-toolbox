@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Anran Toolbox · 中蒙翻译</title>
+  <meta name="anran-api-origin" content="">
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./app.mjs"></script>
+</head>
+<body>
+<main>
+  <header class="intro">
+    <p class="eyebrow">Anran Toolbox</p>
+    <h1>中蒙翻译</h1>
+    <p>将中文译为蒙古国通用的西里尔蒙古文。</p>
+  </header>
+  <form id="form" aria-describedby="privacy">
+    <p id="access" hidden><label for="password">访问密码</label> <input id="password" type="password" maxlength="128" autocomplete="off" placeholder="输入团队访问密码"></p>
+    <div class="panels">
+      <section class="panel">
+        <div class="panel-head"><label for="source">中文原文</label><span id="count">0 / 20,000</span></div>
+        <textarea id="source" placeholder="在此粘贴或输入中文文章…" spellcheck="false"></textarea>
+      </section>
+      <section class="panel result">
+        <div class="panel-head"><label for="output">蒙古文译文</label><button id="copy" type="button" disabled>复制译文</button></div>
+        <textarea id="output" lang="mn-Cyrl" placeholder="译文将在这里显示" readonly></textarea>
+      </section>
+    </div>
+    <div class="actions">
+      <button type="submit" id="translate" disabled>翻译</button>
+      <p id="status" role="status" aria-live="polite"></p>
+    </div>
+  </form>
+  <footer id="privacy">点击翻译后，原文会发送给 Muze AI（gpt-6-luna）。本网页不保存原文或译文。</footer>
+</main>
+</body>
+</html>

@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: anran-toolbox
+    runtime: node
+    plan: free
+    buildCommand: node --test
+    startCommand: node server.mjs
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: '22.22.0'
+      - key: DEPLOY_MODE
+        value: cloud
+      - key: PAGES_ORIGIN
+        sync: false
+      - key: MUZE_API_KEY
+        sync: false
+      - key: ACCESS_PASSWORD
+        generateValue: true
