@@ -12,6 +12,7 @@ const MAX_BODY = 128 * 1024;
 const assets = new Map([
   ['/', ['index.html', 'text/html; charset=utf-8']],
   ['/style.css', ['style.css', 'text/css; charset=utf-8']],
+  ['/anran-icon.png', ['anran-icon.png', 'image/png']],
   ['/app.mjs', ['app.mjs', 'text/javascript; charset=utf-8']],
   ['/sse.mjs', ['sse.mjs', 'text/javascript; charset=utf-8']],
 ].map(([path, [file, type]]) => [path, [readFileSync(new URL(file, import.meta.url)), type]]));
