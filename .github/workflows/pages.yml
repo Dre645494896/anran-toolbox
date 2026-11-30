@@ -1,7 +1,5 @@
-name: Publish Anran Toolbox
+name: Publish Anran Toolbox Pages redirect
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
@@ -21,13 +19,14 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - run: npm ci --ignore-scripts --include=optional
       - run: node --test
       - uses: actions/configure-pages@v5
       - run: node build-pages.mjs
         env:
-          ANRAN_API_ORIGIN: ${{ vars.ANRAN_API_ORIGIN }}
+          ANRAN_SITE_ORIGIN: ${{ vars.ANRAN_SITE_ORIGIN }}
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: dist/pages
+          path: dist/pages-redirect
       - id: publish
         uses: actions/deploy-pages@v4

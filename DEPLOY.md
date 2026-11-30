@@ -1,11 +1,37 @@
 # Anran Toolbox 外网部署
 
-GitHub Pages 只发布静态网页。Render 验证团队访问密码，然后通过 HTTPS SSE 调用 Muze AI。仓库、网页和 GitHub Actions 均不需要 Muze AI 密钥或访问密码。
+Render 同源托管密码页、工具页面和接口。部署时配置 `SITE_ORIGIN`（完整 HTTPS 源，无路径）、`ACCESS_PASSWORD`、`SITE_SESSION_SECRET` 和 `MUZE_API_KEY`。密码及签名密钥留在 Render 私有环境；不要放进 GitHub Pages、仓库或日志。生产 Cookie 启用 Secure、HttpOnly、SameSite=Strict；签名密钥或密码轮换需管理员重新登录。
 
-1. 在你的 GitHub 账号下建 `anran-toolbox` 仓库，推送项目到 `main`。免费 GitHub Pages 一般需要公开仓库；公开前确认可以公开源码（包括内置术语）。不要上传 `.env`。
-2. 在 [Render Dashboard](https://dashboard.render.com/) 登录，选择 **New → Blueprint**，授权 Render 访问该仓库。使用仓库里的 `render.yaml`，保留 Free 实例。输入 `PAGES_ORIGIN`（例如 `https://your-account.github.io`，不带仓库名或末尾斜杠）和 `MUZE_API_KEY`。`ACCESS_PASSWORD` 由 Render 生成，在服务的 Environment 里查看并通过安全渠道分享。如果需要轮换，在 Render 重新设置一个 20–128 位的随机可打印 ASCII 密码（不含空格）；无需重发前端。
-3. 在 GitHub 仓库 **Settings → Secrets and variables → Actions → Variables** 新增 `ANRAN_API_ORIGIN`，值为完整的 `https://你的服务名.onrender.com`（没有末尾斜杠）。这是公开的后端地址，不是密钥。
-4. 在仓库 **Settings → Pages → Source** 选 **GitHub Actions**，然后在 **Actions** 手动运行 **Publish Anran Toolbox**。发布后打开 `https://你的账号.github.io/anran-toolbox/`。
-5. 确认 Render `/api/health` 返回 200；再实际验证错误密码无法翻译、正确密码能显示首段并正常完成。请让一位大陆同事用实际网络检查网页和翻译，无法仅凭部署成功保证大陆访问稳定。Render 免费实例可能休眠，首次访问需要等待；不需要让 Windows 一直开机。模型依然按 Muze AI 的账单计费。
+1. 准备 Render 预发布 Web Service，按仓库配置构建并设置上述私有参数。先验收未认证只能看到密码页、正确登录、退出，以及翻译与审核。
+2. 用团队真实网络检查上传边界与慢速传输：单文件 100 MiB、每次 5 个，平台代理能力须单独验证。审核处理限制与上传大小不同。
+3. 验收并经确认后，在 GitHub 仓库 Actions Variables 设置公开的 `ANRAN_SITE_ORIGIN`，运行 Pages 发布工作流，仅发布跳转页。换域名后旧站的 IndexedDB 审核历史不会自动迁移。原 GitHub 仓库的可见性不受网站登录影响。
 
-上线后，团队可以打开页面，但翻译接口只接受正确密码。密码不会被应用存进浏览器存储。服务限制每实例同时最多 3 个翻译请求、每分钟配额 20 个（固定窗口），不是账单硬上限；建议同时给 Muze AI 令牌设置消费上限。需要完全私有的源码时，不要为了免费 Pages 将仓库公开，可以改用其他静态托管方式或符合条件的 GitHub 套餐。
+Render 免费实例可能空闲休眠，访问密码页会发起唤醒。成功鉴权后后台用短样例预热 Muze，不阻塞使用；预热效果和真实翻译仍受上游排队和生成影响。翻译仍限并发 3、每分钟 20（仅应用级限额）。
+
+## 审核助理可选配置
+
+审核独立于翻译。未配置时，翻译仍可使用，审核入口显示尚未启用。正式材料不要提交进公开仓库，也不要放进 Pages 构建目录。
+
+1. 把已确认的规则存成私有 UTF-8 JSON。下面只是格式示例，不是安然的正式标准。`required: true` 会使该条纳入每轮；`source` 填足以复核的资料名和页码或章节；`excerpt` 可以是空字符串。所有必查规则必须能放进审核上下文预算。
+
+   ```json
+   {
+     "version": "example-1",
+     "notes": "仅用于非敏感样例测试",
+     "rules": [
+       {
+         "id": "DRAFT-DATE",
+         "text": "示例活动海报必须标注完整的年份、月份、日期。",
+         "appliesTo": "活动海报",
+         "required": true,
+         "source": "虚构测试指南 · 第 1 节",
+         "excerpt": "活动日期要包含年、月、日。"
+       }
+     ]
+   }
+   ```
+
+2. 本地通过 `REVIEW_STANDARDS_FILE` 指向仓库外绝对路径。Render 在 Environment → Secret Files 添加 `review-standards.json`，设置 `REVIEW_STANDARDS_FILE=/etc/secrets/review-standards.json`。审核复用全站登录会话，不再要求独立密码。勿将标准或密码设为 GitHub Pages 变量。
+3. 先用非敏感纯图 PDF 验证目标 Muze `gpt-6-luna` 端点，再设置 `REVIEW_DIRECT_PDF=1`。此模式将 PDF 分批直接交模型查看，PNG/JPEG/WebP 由服务端封装为 PDF，不使用较不可靠的 `image_url` 路径。每份附件上限 100 MiB，每轮最多五份；超出请分拆。Word、Excel、PPT 仍走文字提取，不声称检查其版式或内嵌图片。保留 macOS 本机 OCR 作为视觉整批不可用时的兜底。
+4. 审核每实例单独限制为同时 1 个、每分钟 6 个请求，与翻译共享 Muze 账号额度。先用非敏感物料测试访问控制、依据定位、文件失败提示和浏览器历史；再交给团队使用。审查解析的资源限制适用实际托管实例，特别是大型或复杂文档。调试不要记录原文、附件或密码。
+5. 更新时赋予新 `version`，保留前一版私有原件，替换 Secret File 并重启/部署；启动会校验格式并整包启用。用样例检查新版本后再交付，失败时恢复旧版重启。旧浏览器报告仍标注原来的版本；继续审核使用当前版本。需要暂停时撤下审核标准路径再重启，翻译不受影响。

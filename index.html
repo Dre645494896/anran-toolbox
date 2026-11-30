@@ -2,7 +2,8 @@
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+  <meta name="theme-color" content="#f8faff">
   <title>Anran-Toolbox 安然工具箱</title>
   <meta name="anran-api-origin" content="">
   <link rel="icon" type="image/png" href="./anran-icon.png">
@@ -11,18 +12,39 @@
   <script type="module" src="./app.mjs"></script>
 </head>
 <body>
-  <aside class="sidebar">
-    <div class="brand"><img class="brand-mark" src="./anran-icon.png" width="40" height="40" alt=""><span>Anran-Toolbox <small>安然工具箱</small></span></div>
-    <nav aria-label="翻译工具">
-      <button type="button" data-tool="en"><span class="tool-icon" aria-hidden="true">EN</span>中英翻译</button>
-      <button type="button" data-tool="mn" aria-current="page"><span class="tool-icon" aria-hidden="true">МН</span>中蒙翻译</button>
+  <header class="mobile-header">
+    <div class="brand"><img class="brand-mark" src="./anran-icon.png" width="34" height="34" alt=""><span>安然工具箱</span></div>
+    <button type="button" class="icon-button" id="drawer-toggle" aria-label="打开工具菜单" aria-controls="tool-drawer" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+  </header>
+  <div id="tool-drawer" class="tool-drawer" aria-label="工具菜单" tabindex="-1">
+    <nav class="rail" aria-label="工具分类">
+      <img class="brand-mark rail-brand" src="./anran-icon.png" width="40" height="40" alt="">
+      <button type="button" class="rail-button" data-category="review" aria-label="内容审核" title="内容审核" aria-current="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10zM13 3v7h7m-12 5 2.5 2.5L16 12"/></svg></button>
+      <button type="button" class="rail-button" data-category="translate" aria-label="翻译" title="翻译"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h12M9 3v2m-4 4c2 4 5 6 9 8m-1-12C12 10 9 14 3 17m12 4 3-8 3 8m-5-2h4"/></svg></button>
     </nav>
-  </aside>
-  <main>
-    <div class="workspace">
-      <h1 id="tool-title">中蒙翻译</h1>
+    <aside class="sidebar" aria-label="工具选项">
+      <div class="brand brand-desktop"><span>安然工具箱 <small>ANRAN TOOLBOX</small></span></div>
+      <button type="button" class="icon-button drawer-close" id="drawer-close" aria-label="关闭工具菜单"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+      <div id="translation-sidebar" class="tool-sidebar" hidden>
+        <h2 class="sidebar-label">翻译工具</h2>
+        <nav aria-label="翻译工具">
+          <button type="button" data-tool="en" aria-current="page"><span class="tool-icon" aria-hidden="true">EN</span>中英翻译</button>
+          <button type="button" data-tool="mn"><span class="tool-icon" aria-hidden="true">МН</span>中蒙翻译</button>
+        </nav>
+      </div>
+      <div id="review-sidebar" class="tool-sidebar">
+        <h2 class="sidebar-label">历史对话</h2>
+        <button type="button" class="new-review" id="review-new" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>新建对话</button>
+        <ul id="review-sessions" class="review-sessions" aria-label="历史对话"></ul>
+      </div>
+    </aside>
+  </div>
+  <div id="drawer-backdrop" class="drawer-backdrop" hidden></div>
+  <main id="tool-main">
+    <button id="site-logout" class="quiet-button site-logout" type="button">退出工具箱</button>
+    <div class="workspace" id="translation-view" hidden>
+      <h1 id="tool-title">中英翻译</h1>
       <form id="form">
-        <p id="access" hidden><label for="password">访问密码</label> <input id="password" type="password" maxlength="128" autocomplete="off" placeholder="输入团队访问密码"></p>
         <div class="panels">
           <section class="panel">
             <div class="panel-head"><label for="source">中文</label></div>
@@ -30,13 +52,42 @@
             <div class="panel-foot"><span id="count">0 / 20,000</span><button type="submit" id="translate" disabled>翻译</button></div>
           </section>
           <section class="panel result">
-            <div class="panel-head"><label for="output" id="output-label">蒙古文</label><button class="icon-button" id="copy" type="button" aria-label="复制译文" title="复制译文" disabled><svg class="copy-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 5a2 2 0 0 0-2-2H6a3 3 0 0 0-3 3v8a2 2 0 0 0 2 2"/></svg><svg class="check-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg></button></div>
-            <textarea id="output" lang="mn-Cyrl" placeholder="译文" readonly></textarea>
+            <div class="panel-head"><label for="output" id="output-label">英文</label><button class="icon-button" id="copy" type="button" aria-label="复制译文" title="复制译文" disabled><svg class="copy-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 5a2 2 0 0 0-2-2H6a3 3 0 0 0-3 3v8a2 2 0 0 0 2 2"/></svg><svg class="check-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg></button></div>
+            <textarea id="output" lang="en" placeholder="译文" readonly></textarea>
             <div class="panel-foot"><p id="status" role="status" aria-live="polite"></p></div>
           </section>
         </div>
       </form>
     </div>
+    <section id="review-view" class="workspace review-workspace review-idle" aria-labelledby="review-title">
+      <header class="review-heading">
+        <h1 id="review-title">内容审核</h1>
+      </header>
+      <p class="review-notice" id="review-settings" role="status" hidden></p>
+      <p class="review-notice" id="review-storage" role="status" hidden></p>
+      <div id="review-messages" class="review-messages" aria-label="审核记录" hidden></div>
+      <div class="review-composer">
+      <form id="review-form" class="review-form">
+        <div class="review-form-input">
+          <label class="sr-only" for="review-text">审核要求</label>
+          <textarea id="review-text" placeholder="输入要审核的内容，或说明希望重点核对什么…" rows="2" aria-describedby="review-count"></textarea>
+        </div>
+        <ul id="review-selected-files" class="review-selected-files" aria-label="待发送附件" hidden></ul>
+        <div id="review-reupload" class="review-reupload" hidden><p id="review-reupload-text"></p><button type="button" id="review-clear-files" class="quiet-button">不使用这些附件</button></div>
+        <p id="review-status" role="status" aria-live="polite"></p>
+        <div class="review-actions">
+          <input type="file" id="review-files" hidden multiple accept=".docx,.xlsx,.pptx,.pdf,.png,.jpg,.jpeg,.webp">
+          <button type="button" id="review-attach" class="composer-icon" aria-label="添加附件" title="添加附件"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 13 6.4-6.4a2.5 2.5 0 0 1 3.5 3.5L9.7 18.3a4 4 0 0 1-5.7-5.7l8.5-8.5"/></svg></button>
+          <span id="review-count" class="review-count">0 / 4,000</span>
+          <button type="button" id="review-retry" class="quiet-button" hidden>重试</button>
+          <button type="submit" id="review-submit" class="composer-icon composer-send" aria-label="发送审核" title="发送审核" disabled>
+            <svg class="composer-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5m-6 6 6-6 6 6"/></svg>
+            <svg class="composer-stop" viewBox="0 0 24 24" aria-hidden="true"><path class="composer-spinner" d="M12 3a9 9 0 1 1-9 9"/><rect x="9" y="9" width="6" height="6" rx="1" fill="currentColor" stroke="none"/></svg>
+          </button>
+        </div>
+      </form>
+      </div>
+    </section>
   </main>
 </body>
 </html>

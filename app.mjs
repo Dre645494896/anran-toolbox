@@ -1,12 +1,29 @@
 import { readSse } from './sse.mjs';
+import { initReview } from './review-ui.mjs';
 
 const $ = id => document.getElementById(id);
+window.addEventListener('pageshow', event => {
+  if (event.persisted) {
+    document.body.hidden = true;
+    location.reload(); // Revalidate the session on back/forward restoration.
+  }
+});
+$('site-logout').addEventListener('click', async event => {
+  const button = event.currentTarget;
+  button.disabled = true;
+  button.textContent = '正在退出…';
+  try {
+    const response = await fetch('/api/logout', { method: 'POST', credentials: 'same-origin', redirect: 'error', signal: AbortSignal.timeout(10_000) });
+    if (!response.ok && response.status !== 401) throw new Error('Logout failed');
+    // Clear the protected view before navigating; no browser history is deleted.
+    document.body.hidden = true;
+    location.replace('/');
+  } catch { button.disabled = false; button.textContent = '退出失败，请重试'; }
+});
 const form = $('form'), source = $('source'), output = $('output'), translate = $('translate');
-const copy = $('copy'), status = $('status'), count = $('count'), password = $('password');
+const copy = $('copy'), status = $('status'), count = $('count');
 const buttons = [...document.querySelectorAll('[data-tool]')];
 const isLocal = location.origin.startsWith('http://127.0.0.1:');
-const apiOrigin = document.querySelector('meta[name="anran-api-origin"]').content;
-const cloudReady = /^https:\/\/[a-z0-9-]+\.onrender\.com$/.test(apiOrigin);
 const tools = {
   en: { title: '中英翻译', label: '英文', lang: 'en' },
   mn: { title: '中蒙翻译', label: '蒙古文', lang: 'mn-Cyrl' },
@@ -15,13 +32,7 @@ const max = 20_000;
 const states = Object.fromEntries(Object.keys(tools).map(key => [key, {
   text: '', result: '', busy: false, complete: false, message: '', error: false, copied: false,
 }]));
-let active = 'mn';
-if (!isLocal) {
-  $('access').hidden = false;
-  password.required = true;
-  if (!cloudReady) report(states.mn, '翻译后端尚未配置。', true);
-}
-
+let active = 'en';
 function report(state, message, error = false) {
   state.message = message;
   state.error = error;
@@ -35,7 +46,7 @@ function render() {
   source.readOnly = state.busy;
   count.textContent = `${length.toLocaleString('en-US')} / 20,000`;
   count.dataset.error = String(length > max);
-  translate.disabled = state.busy || !state.text.trim() || length > max || (!isLocal && (!cloudReady || !password.value));
+  translate.disabled = state.busy || !state.text.trim() || length > max;
   translate.textContent = state.busy ? '翻译中…' : '翻译';
   copy.disabled = !state.complete;
   copy.dataset.copied = String(state.copied);
@@ -54,15 +65,78 @@ function select(tool) {
   }
   render();
 }
-for (const button of buttons) button.addEventListener('click', () => select(button.dataset.tool));
+const main = $('tool-main'), drawer = $('tool-drawer'), toggle = $('drawer-toggle');
+const closeButton = $('drawer-close'), backdrop = $('drawer-backdrop');
+const mobile = matchMedia('(max-width: 760px)');
+const categories = [...document.querySelectorAll('[data-category]')];
+const review = initReview({ isLocal, onSelect: () => closeDrawer('review-title') });
+let drawerOpen = false;
+function renderDrawer() {
+  drawer.hidden = mobile.matches && !drawerOpen;
+  backdrop.hidden = !drawerOpen;
+  main.inert = drawerOpen;
+  $('drawer-toggle').closest('.mobile-header').inert = drawerOpen;
+  toggle.setAttribute('aria-expanded', String(drawerOpen));
+  document.body.classList.toggle('drawer-open', drawerOpen);
+  if (drawerOpen) {
+    drawer.setAttribute('role', 'dialog');
+    drawer.setAttribute('aria-modal', 'true');
+  } else {
+    drawer.removeAttribute('role');
+    drawer.removeAttribute('aria-modal');
+  }
+}
+function closeDrawer(heading) {
+  if (!drawerOpen) return;
+  drawerOpen = false;
+  renderDrawer();
+  (heading ? $(heading) : toggle).focus();
+}
+function showCategory(category) {
+  const reviewing = category === 'review';
+  $('review-view').hidden = $('review-sidebar').hidden = !reviewing;
+  $('translation-view').hidden = $('translation-sidebar').hidden = reviewing;
+  for (const button of categories) {
+    if (button.dataset.category === category) button.setAttribute('aria-current', 'true');
+    else button.removeAttribute('aria-current');
+  }
+  if (reviewing) review.activate();
+}
+for (const button of categories) button.addEventListener('click', () => showCategory(button.dataset.category));
+for (const button of buttons) button.addEventListener('click', () => {
+  showCategory('translate');
+  select(button.dataset.tool);
+  closeDrawer('tool-title');
+});
+toggle.addEventListener('click', () => {
+  drawerOpen = true;
+  renderDrawer();
+  closeButton.focus();
+});
+closeButton.addEventListener('click', () => closeDrawer());
+backdrop.addEventListener('click', () => closeDrawer());
+for (const id of ['tool-title', 'review-title']) $(id).tabIndex = -1;
+mobile.addEventListener('change', () => {
+  drawerOpen = false;
+  renderDrawer();
+  if (mobile.matches && drawer.contains(document.activeElement)) toggle.focus();
+});
+drawer.addEventListener('keydown', event => {
+  if (!drawerOpen) return;
+  if (event.key === 'Escape') { event.preventDefault(); closeDrawer(); }
+  if (event.key !== 'Tab') return;
+  const buttons = [...drawer.querySelectorAll('button:not(:disabled)')].filter(button => button.getClientRects().length);
+  const first = buttons[0], last = buttons.at(-1);
+  if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+  else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+});
+renderDrawer();
 source.addEventListener('input', () => {
   const state = states[active];
   if (state.busy) return;
   Object.assign(state, { text: source.value, result: '', complete: false, copied: false });
-  if (isLocal || cloudReady) {
-    const over = Array.from(state.text).length > max;
-    report(state, over ? '原文过长，请分段翻译。' : '', over);
-  }
+  const over = Array.from(state.text).length > max;
+  report(state, over ? '原文过长，请分段翻译。' : '', over);
   render();
 });
 source.addEventListener('keydown', event => {
@@ -71,8 +145,8 @@ source.addEventListener('keydown', event => {
   event.preventDefault();
   if (!event.repeat && !translate.disabled) form.requestSubmit(translate);
 });
-password.addEventListener('input', render);
 select(active);
+showCategory('review');
 
 form.addEventListener('submit', async event => {
   event.preventDefault();
@@ -82,29 +156,26 @@ form.addEventListener('submit', async event => {
   Object.assign(state, { busy: true, complete: false, result: '', copied: false });
   report(state, '正在等待译文…');
   refresh();
+  const startedAt = performance.now();
   let failure = '连接翻译服务失败，请重试。';
   try {
     const headers = { 'Content-Type': 'application/json' };
-    if (!isLocal) {
-      if (!/^[!-~]{20,128}$/.test(password.value)) {
-        failure = '请输入正确的团队访问密码。';
-        throw new Error();
-      }
-      headers.Authorization = `Bearer ${password.value}`;
-    }
-    const response = await fetch(`${isLocal ? '' : apiOrigin}/api/translate`, {
+    const response = await fetch('/api/translate', {
       method: 'POST', headers, body: JSON.stringify({ text: state.text, target }),
-      credentials: 'omit', redirect: 'error', signal: AbortSignal.timeout(180_000),
+      credentials: 'same-origin', redirect: 'error', signal: AbortSignal.timeout(180_000),
     });
+    if (response.status === 401) { location.replace('/'); return; }
     if (!response.ok) {
       failure = (await response.json()).message || failure;
       throw new Error();
     }
     if (!response.body) throw new Error();
     let done = false;
+    let first = false;
     for await (const { event: type, data } of readSse(response.body)) {
       const payload = JSON.parse(data);
       if (type === 'delta') {
+        if (!first && payload.text?.trim()) { first = true; performance.measure('anran-translation-first-text', { start: startedAt, end: performance.now() }); }
         if (!state.result) report(state, '正在翻译…');
         state.result += payload.text;
         refresh();
@@ -118,6 +189,7 @@ form.addEventListener('submit', async event => {
       }
     }
     if (!done || !state.result.trim()) throw new Error();
+    performance.measure('anran-translation-complete', { start: startedAt, end: performance.now() });
     state.complete = true;
     report(state, '翻译完成');
   } catch {

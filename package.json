@@ -1,0 +1,20 @@
+{
+  "name": "anran-toolbox",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "scripts": {
+    "test": "node --test"
+  },
+  "dependencies": {
+    "busboy": "1.6.0",
+    "fast-xml-parser": "5.12.1",
+    "pdf-lib": "1.17.1",
+    "pdfjs-dist": "6.5.438",
+    "sharp": "0.35.6",
+    "yauzl": "3.4.0"
+  }
+}

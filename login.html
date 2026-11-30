@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+  <meta name="theme-color" content="#08060c">
+  <title>访问安然工具箱</title>
+  <link rel="stylesheet" href="/login.css">
+  <script type="module" src="/login-effect.mjs"></script>
+</head>
+<body>
+  <canvas class="login-aurora" aria-hidden="true"></canvas>
+  <main aria-label="安然工具箱登录">
+    <form method="post" action="/api/login">
+      <input type="password" id="password" name="password" aria-label="访问密码" placeholder="访问密码" autocomplete="current-password" enterkeyhint="go" maxlength="128" required>
+      <!-- login-error -->
+      <button type="submit">进入网站</button>
+    </form>
+  </main>
+</body>
+</html>

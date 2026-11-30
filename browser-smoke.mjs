@@ -11,10 +11,27 @@ import { createApp } from './server.mjs';
 if (!process.argv[2] || !globalThis.WebSocket) throw new Error('Pass the browser path and enable the Node WebSocket API.');
 const profile = await mkdtemp(join(tmpdir(), 'mongolian-browser-'));
 const encoder = new TextEncoder();
-let endStream;
-const server = createApp({ key: 'browser-test-only', fetchUpstream: async (_url, { body }) => {
+let endStream, reviewAborted = false;
+const reviewRule = { id: 'TEST-DATE', text: '物料应注明活动日期。', required: true, appliesTo: '测试物料', source: '虚构测试指南 · §1', excerpt: '' };
+const reservation = await new Promise(resolve => {
+  const s = createApp();
+  s.listen(0, '127.0.0.1', () => resolve(s));
+});
+const port = reservation.address().port;
+await new Promise(resolve => reservation.close(resolve));
+const url = `http://127.0.0.1:${port}`;
+const password = 'browser-gate-test-password';
+const server = createApp({ site: { origin: url, password, sessionSecret: 'browser-test-random-signing-secret-only' }, key: 'browser-test-only', review: { standards: { version: 'smoke-v1', notes: '非正式，仅用于测试', rules: [reviewRule] } }, fetchUpstream: async (_url, { body, signal }) => {
   const [system, user] = JSON.parse(body).messages;
+  if (!user) return new Response('data: [DONE]\n\n', { headers: { 'Content-Type': 'text/event-stream' } });
   const input = user.content;
+  if (system.content.includes('安然物料审核助理')) {
+    const submission = JSON.parse(input);
+    if (submission.request === '停止审核测试') return new Promise((_, reject) => signal.addEventListener('abort', () => { reviewAborted = true; reject(signal.reason); }, { once: true }));
+    const report = { scope: '仅核对本次提交的文字。', findings: [{ severity: '一般', materialId: submission.material[0].id, ruleId: 'TEST-DATE', observation: '未提供日期。', suggestion: '补上起止日期。' }], manualChecks: [] };
+    const frame = JSON.stringify({ choices: [{ delta: { content: JSON.stringify(report) }, finish_reason: 'stop' }] });
+    return new Response(`data: ${frame}\n\ndata: [DONE]\n\n`, { headers: { 'Content-Type': 'text/event-stream' } });
+  }
   const content = system.content.includes('中文到英文') ? 'Hello, Anran!' : 'Сайн байна уу?\n';
   if (input === '鉴权测试') return new Response(null, { status: 401 });
   return new Response(new ReadableStream({ start(controller) {
@@ -25,8 +42,7 @@ const server = createApp({ key: 'browser-test-only', fetchUpstream: async (_url,
     };
   } }), { headers: { 'Content-Type': 'text/event-stream' } });
 } });
-await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
-const url = `http://127.0.0.1:${server.address().port}`;
+await new Promise((resolve, reject) => server.once('error', reject).listen(port, '127.0.0.1', resolve));
 const browser = spawn(process.argv[2], ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, 'about:blank'], { stdio: 'ignore' });
 const browserExit = once(browser, 'exit');
 browserExit.catch(() => {});
@@ -77,7 +93,17 @@ try {
   const disabled = () => evaluate("document.querySelector('#copy').disabled");
   await cdp('Emulation.setDeviceMetricsOverride', { width: 1100, height: 800, deviceScaleFactor: 1, mobile: false });
   await cdp('Page.navigate', { url });
+  await eventually(() => evaluate("document.readyState === 'complete' && !!document.querySelector('input[name=password]')"));
+  assert.equal(await evaluate("!!document.querySelector('#translate')"), false);
+  assert.ok(await evaluate(`Math.abs(document.querySelector('main').getBoundingClientRect().top + document.querySelector('main').offsetHeight / 2 - innerHeight / 2) < 2`));
+  await evaluate(`document.querySelector('input[name=password]').value = ${JSON.stringify(password)}; document.querySelector('form').requestSubmit()`);
   await eventually(() => evaluate("document.readyState === 'complete' && !!document.querySelector('#translate')"));
+  await eventually(() => evaluate(`document.querySelector('#review-view').classList.contains('review-idle') && !document.querySelector('#review-new').disabled`));
+  assert.equal(await evaluate(`document.querySelector('#translation-view').hidden`), true);
+  await evaluate(`document.querySelector('[data-category=translate]').click()`);
+  assert.equal(await evaluate(`document.querySelector('[data-tool=en]').getAttribute('aria-current')`), 'page');
+  assert.equal(await evaluate(`document.querySelector('#output').lang`), 'en');
+  await evaluate(`document.querySelector('[data-tool=mn]').click()`);
   const columns = () => evaluate("getComputedStyle(document.querySelector('.panels')).gridTemplateColumns.split(' ').length");
   assert.equal(await columns(), 2);
   await start('您好');
@@ -114,10 +140,68 @@ try {
   await start('鉴权测试');
   await eventually(async () => (await status()).includes('鉴权失败'));
   assert.equal(await disabled(), true);
+  const reviewToggle = `document.querySelector('[data-category=review]')`;
+  const translationToggle = `document.querySelector('[data-category=translate]')`;
+  await evaluate(`${reviewToggle}.click()`);
+  assert.equal(await evaluate(`document.querySelector('#translation-view').hidden`), true);
+  assert.equal(await evaluate(`document.querySelector('#review-view').hidden`), false);
+  await eventually(() => evaluate(`!document.querySelector('#review-new').disabled && Boolean(document.querySelector('.review-idle'))`));
+  assert.ok(await evaluate(`document.querySelector('#review-sessions').hidden && !document.querySelector('#review-clear-history') && document.querySelector('#review-files').hidden && !document.querySelector('#review-attach').disabled`));
+  await evaluate(`document.querySelector('#review-new').click()`);
+  await evaluate(`(() => {
+    const input = document.querySelector('#review-text');
+    input.value = '示例活动 · 请审核海报文案';
+    input.dispatchEvent(new InputEvent('input', { bubbles: true }));
+    document.querySelector('#review-submit').click();
+  })()`);
+  try { await eventually(() => evaluate(`document.querySelector('#review-messages').textContent.includes('TEST-DATE')`)); }
+  catch (error) {
+    error.message += ` Review debug: ${JSON.stringify(await evaluate(`['review-status','review-settings','review-messages','review-storage'].map(id => document.getElementById(id).textContent)`))}`;
+    throw error;
+  }
+  assert.ok(await evaluate(`document.querySelector('#review-messages').textContent.includes('smoke-v1')`));
+  const saved = `new Promise(resolve => {
+    const req = indexedDB.databases();
+    req.then(rows => resolve(rows.length > 0));
+  })`;
+  await eventually(() => evaluate(saved));
+  await evaluate(`${translationToggle}.click()`);
+  assert.equal(await evaluate("document.querySelector('#source').value"), '鉴权测试');
+  await cdp('Page.reload');
+  await eventually(() => evaluate(`document.readyState === 'complete' && !!${reviewToggle} && document.querySelector('#review-view').classList.contains('review-idle') && !document.querySelector('#review-new').disabled`));
+  await eventually(async () => {
+    await evaluate(`${reviewToggle}.click()`);
+    return evaluate(`!document.querySelector('#review-view').hidden`);
+  });
+  await eventually(() => evaluate(`Boolean(document.querySelector('.session-select'))`));
+  await evaluate(`document.querySelector('.session-select').click()`);
+  assert.ok(await evaluate(`document.querySelector('#review-messages').textContent.includes('TEST-DATE')`));
+  assert.equal(await evaluate(`getComputedStyle(document.querySelector('.review-composer')).position`), 'sticky');
+  await evaluate(`(() => {
+    const transfer = new DataTransfer();
+    transfer.items.add(new File(['sample'], '物料.pdf', { type: 'application/pdf' }));
+    document.querySelector('#review-text').dispatchEvent(new ClipboardEvent('paste', { clipboardData: transfer, bubbles: true, cancelable: true }));
+  })()`);
+  assert.match(await evaluate(`document.querySelector('#review-selected-files').textContent`), /物料\.pdf/);
+  await evaluate(`document.querySelector('#review-selected-files button').click(); const input = document.querySelector('#review-text'); input.value = '停止审核测试'; input.dispatchEvent(new InputEvent('input', { bubbles: true })); document.querySelector('#review-submit').click();`);
+  await eventually(() => evaluate(`document.querySelector('#review-submit').dataset.running === 'true' && document.querySelector('#review-status').dataset.stage === 'model'`));
+  await evaluate(`document.querySelector('#review-submit').click()`);
+  await eventually(() => reviewAborted);
+  assert.equal(await evaluate(`document.querySelector('#review-submit').dataset.running`), 'false');
+  assert.match(await evaluate(`document.querySelector('#review-status').textContent`), /已停止/);
+  await evaluate(`window.confirm = () => true; document.querySelector('.session-delete').click()`);
+  await eventually(() => evaluate(`document.querySelector('#review-sessions').hidden && Boolean(document.querySelector('.review-idle'))`));
+  await evaluate(`${translationToggle}.click()`);
   await cdp('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: false });
   assert.equal(await columns(), 1);
   assert.ok(await evaluate('document.documentElement.scrollWidth <= innerWidth'));
-  console.log('Browser checks passed: paste, streamed text before completion, copy, interrupted translation, authentication error, and responsive layout.');
+  await evaluate(`document.querySelector('#drawer-toggle').click()`);
+  assert.equal(await evaluate(`document.querySelector('#drawer-toggle').getAttribute('aria-expanded')`), 'true');
+  await evaluate(`${reviewToggle}.click()`);
+  assert.ok(await evaluate('document.documentElement.scrollWidth <= innerWidth'));
+  await evaluate(`document.querySelector('#drawer-close').click(); document.querySelector('#site-logout').click();`);
+  await eventually(() => evaluate(`Boolean(document.querySelector('input[name=password]')) && !document.querySelector('#translate')`));
+  console.log('Browser checks passed: site login and logout, translation, review, browser history, and mobile drawer.');
   await cdp('Browser.close').catch(() => {});
 } finally {
   socket?.close();

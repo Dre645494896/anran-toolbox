@@ -3,16 +3,18 @@ services:
     name: anran-toolbox
     runtime: node
     plan: free
-    buildCommand: node --test
+    buildCommand: npm ci --ignore-scripts --include=optional && node --test
     startCommand: node server.mjs
     healthCheckPath: /api/health
     envVars:
       - key: NODE_VERSION
         value: '22.22.0'
       - key: DEPLOY_MODE
-        value: cloud
-      - key: PAGES_ORIGIN
+        value: site
+      - key: SITE_ORIGIN
         sync: false
+      - key: SITE_SESSION_SECRET
+        generateValue: true
       - key: MUZE_API_KEY
         sync: false
       - key: ACCESS_PASSWORD
