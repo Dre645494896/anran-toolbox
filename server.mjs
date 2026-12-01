@@ -77,6 +77,8 @@ export function createApp({ key, site, cloud, review, fetchUpstream = fetch, fir
   if (production && !site) throw new Error('生产环境必须配置站点访问保护。');
   if (site && cloud) throw new Error('站点访问保护不能和旧版云端测试模式同时使用。');
   const auth = site && createSiteAuth(site, { allowLoopback: !production });
+  const alternateAuth = site?.alternateOrigin ? createSiteAuth({ ...site, origin: site.alternateOrigin }) : null;
+  if (alternateAuth && (auth.local || alternateAuth.host === auth.host)) throw new Error('备用网址必须是不同的 HTTPS 站点。');
   if (cloud && (!key || typeof cloud.password !== 'string' || cloud.password.length < 20 || cloud.password.length > 128 ||
     !/^[!-~]+$/.test(cloud.password) || !/^https:\/\/[a-z0-9-]+\.github\.io$/.test(cloud.origin))) {
     throw new Error('云端配置需要 Muze AI 密钥、GitHub Pages 来源和 20–128 字符的访问密码。');
@@ -96,15 +98,16 @@ export function createApp({ key, site, cloud, review, fetchUpstream = fetch, fir
     const host = `127.0.0.1:${port}`;
     const isRead = req.method === 'GET' || req.method === 'HEAD';
     const isPage = req.url === '/' || req.url === '/index.html';
-    if (auth) {
+    const requestAuth = alternateAuth && req.headers.host === alternateAuth.host ? alternateAuth : auth;
+    if (requestAuth) {
       res.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
       // Render's health-check Host can be a verified alternate domain. This probe returns no feature data.
       if (isRead && req.url === '/api/health') {
         res.setHeader('X-Anran-Site-Gate', '1');
         return json(res, 200, 'ok');
       }
-      if (req.headers.host !== auth.host) return json(res, 403, '请使用工具箱的正式网址。');
-      if (!isRead && !auth.sameOriginWrite(req)) return json(res, 403, '请从安然工具箱网页提交。');
+      if (req.headers.host !== requestAuth.host) return json(res, 403, '请使用工具箱的正式网址。');
+      if (!isRead && !requestAuth.sameOriginWrite(req)) return json(res, 403, '请从安然工具箱网页提交。');
       if (isRead && loginAssets.has(req.url)) {
         const [file, type] = loginAssets.get(req.url);
         try { return asset(res, req.method, readFileSync(new URL(file, import.meta.url)), type); }
@@ -119,7 +122,7 @@ export function createApp({ key, site, cloud, review, fetchUpstream = fetch, fir
         if (now - loginWindow >= 60_000) { loginAttempts = 0; loginSources.clear(); loginWindow = now; }
         // Do not trust client-supplied forwarded headers. If the proxy shares one peer address,
         // use the global cap rather than treating all Render users as a single login source.
-        const source = auth.local ? req.socket.remoteAddress : undefined;
+        const source = requestAuth.local ? req.socket.remoteAddress : undefined;
         const attempts = source ? loginSources.get(source) ?? 0 : 0;
         if (loginAttempts >= 20 || attempts >= 10) {
           res.setHeader('Retry-After', Math.max(1, Math.ceil((loginWindow + 60_000 - now) / 1000)));
@@ -136,20 +139,20 @@ export function createApp({ key, site, cloud, review, fetchUpstream = fetch, fir
           }
           return;
         }
-        if (values.length !== 1 || !auth.validPassword(values[0])) return showLogin(res, req.method, 401, '访问密码不正确。');
+        if (values.length !== 1 || !requestAuth.validPassword(values[0])) return showLogin(res, req.method, 401, '访问密码不正确。');
         if (res.destroyed) return;
         if (source) loginSources.delete(source);
-        res.writeHead(303, { 'Set-Cookie': auth.setCookie(), Location: '/' });
+        res.writeHead(303, { 'Set-Cookie': requestAuth.setCookie(), Location: '/' });
         res.end();
         if (inFlight === 0) warm?.start();
         return;
       }
       if (req.url === '/api/logout') {
         if (req.method !== 'POST') return json(res, 405, '请求方法不正确。');
-        res.writeHead(204, { 'Set-Cookie': auth.clearCookie() });
+        res.writeHead(204, { 'Set-Cookie': requestAuth.clearCookie() });
         return res.end();
       }
-      const authenticated = auth.hasSession(req.headers.cookie);
+      const authenticated = requestAuth.hasSession(req.headers.cookie);
       if (isRead && req.url === '/login') {
         if (!authenticated) return showLogin(res, req.method);
         res.writeHead(303, { Location: '/' });
@@ -331,7 +334,7 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
   }
   // An existing Render deployment using `cloud` must fail closed until the new variables are set.
   const production = mode === 'cloud' || env.NODE_ENV === 'production' || env.RENDER === 'true';
-  const site = { origin: env.SITE_ORIGIN, password: env.ACCESS_PASSWORD, sessionSecret: env.SITE_SESSION_SECRET };
+  const site = { origin: env.SITE_ORIGIN, alternateOrigin: env.SITE_ALTERNATE_ORIGIN, password: env.ACCESS_PASSWORD, sessionSecret: env.SITE_SESSION_SECRET };
   const review = { images: env.REVIEW_IMAGE_ENABLED === '1', directPdf: env.REVIEW_DIRECT_PDF === '1' };
   const standardsPath = process.env.REVIEW_STANDARDS_FILE?.trim();
   if (standardsPath) {

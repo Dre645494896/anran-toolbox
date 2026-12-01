@@ -17,7 +17,9 @@ test('site configuration fails closed and old cloud cannot run in production', (
 test('site gate protects assets, review capability and translation without CORS or bearer auth', async t => {
   let calls = 0, warmups = 0;
   const timing = [];
-  const server = createApp({ site, production: true, key: 'upstream-test-only', onTranslationTiming: value => timing.push(value), fetchUpstream: async (_url, options) => {
+  const alternateOrigin = 'https://custom.example';
+  const alternateHost = new URL(alternateOrigin).host;
+  const server = createApp({ site: { ...site, alternateOrigin }, production: true, key: 'upstream-test-only', onTranslationTiming: value => timing.push(value), fetchUpstream: async (_url, options) => {
     assert.equal(options.headers.Authorization, 'Bearer upstream-test-only');
     const body = JSON.parse(options.body);
     if (body.messages.length === 1) {
@@ -82,6 +84,14 @@ test('site gate protects assets, review capability and translation without CORS 
   assert.equal((await request('/app.mjs', { method: 'HEAD', headers: { Cookie: `${cookie}X` } })).status, 401);
   assert.equal((await request('/', { headers: { Cookie: cookie } })).status, 200);
   assert.equal((await request('/api/review', { headers: { Cookie: cookie } })).status, 200);
+  assert.equal((await request('/', { headers: { Host: alternateHost } })).status, 200);
+  assert.equal((await request('/app.mjs', { headers: { Host: alternateHost, Cookie: cookie } })).status, 401);
+  assert.equal((await request('/api/login', { method: 'POST', headers: { Host: alternateHost, Origin: site.origin }, body: new URLSearchParams({ password: site.password }) })).status, 403);
+  const alternateLogin = await request('/api/login', { method: 'POST', headers: { Host: alternateHost, Origin: alternateOrigin }, body: new URLSearchParams({ password: site.password }) });
+  assert.equal(alternateLogin.status, 303);
+  const alternateCookie = alternateLogin.headers.get('set-cookie').split(';')[0];
+  assert.equal((await request('/app.mjs', { headers: { Host: alternateHost, Cookie: alternateCookie } })).status, 200);
+  assert.equal((await request('/app.mjs', { headers: { Cookie: alternateCookie } })).status, 401);
   assert.equal(warmups, 1);
   const options = await request('/api/translate', { method: 'OPTIONS', headers: { Origin: 'https://other.example' } });
   assert.equal(options.status, 403);
