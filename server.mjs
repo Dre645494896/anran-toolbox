@@ -25,6 +25,7 @@ const assets = new Map([
 ]);
 const loginPage = readFileSync(new URL('./login.html', import.meta.url), 'utf8');
 const loginAssets = new Map([
+  ['/anran-icon.png', assets.get('/anran-icon.png')],
   ['/login.css', ['login.css', 'text/css; charset=utf-8']],
   ['/login-effect.mjs', ['login-effect.mjs', 'text/javascript; charset=utf-8']],
   ['/login-aurora.mjs', ['login-aurora.mjs', 'text/javascript; charset=utf-8']],
@@ -38,7 +39,7 @@ function asset(res, method, body, type, status = 200) {
 
 function showLogin(res, method, status = 200, error = '') {
   res.setHeader('Referrer-Policy', 'same-origin');
-  res.setHeader('Content-Security-Policy', "default-src 'none'; script-src 'self'; style-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'");
+  res.setHeader('Content-Security-Policy', "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'");
   // Only server-owned literal messages are passed to this template.
   const html = error ? loginPage.replace('<!-- login-error -->', `<p role="alert" class="error">${error}</p>`) : loginPage;
   asset(res, method, html, 'text/html; charset=utf-8', status);
