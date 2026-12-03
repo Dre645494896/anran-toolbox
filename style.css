@@ -93,10 +93,19 @@ main:has(.review-workspace:not([hidden])) { background: #fafbfe; padding-block: 
 .review-workspace { max-width: 760px; min-height: calc(100dvh - clamp(20px, 4dvh, 44px)); display: flex; flex-direction: column; }
 .review-heading { margin-bottom: 16px; }
 .review-heading h1 { font-size: 1.25rem; letter-spacing: -.035em; margin: 0 0 5px; }
+.review-credit { display: none; }
 .review-heading p, .review-privacy { color: var(--muted); line-height: 1.55; margin: 0; }
 .review-heading p { font-size: .88rem; }
 .review-idle { justify-content: center; padding-block-end: clamp(16px, 10dvh, 100px); }
 .review-idle .review-heading { text-align: center; }
+@media (width > 760px) {
+  .review-workspace { position: relative; }
+  .review-heading { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+  .review-credit { display: block; color: #626977; font-size: .75rem; line-height: 1.4; text-align: end; }
+  .review-idle { padding-block-start: 1.5rem; }
+  .review-idle .review-heading { display: block; }
+  .review-idle .review-credit { position: absolute; inset-block-start: 0; inset-inline-end: 0; }
+}
 .review-idle .review-heading h1 { font-size: clamp(1.65rem, 3.5vw, 2.35rem); }
 .review-notice { border: 1px solid #eadfbe; background: #fff9ec; color: #654911; padding: 8px 12px; margin: 0 0 12px; border-radius: 10px; font-size: .83rem; }
 .review-messages { display: grid; flex: 1 0 auto; align-content: start; gap: 18px; margin: 0 0 16px; overflow-wrap: anywhere; }
@@ -175,4 +184,56 @@ main:has(.review-workspace:not([hidden])) { background: #fafbfe; padding-block: 
   .panel textarea { height: clamp(135px, 24vh, 240px); padding-inline: 15px; }
   .review-workspace { min-height: calc(100dvh - 61px - clamp(20px, 4dvh, 44px)); }
   #review-text { min-height: 64px; }
+}
+
+@media (width > 760px) {
+  :root {
+    --space-4: 4px;
+    --space-8: 8px;
+    --space-12: 12px;
+    --space-16: 16px;
+    --space-20: 20px;
+    --space-24: 24px;
+  }
+
+  .rail, .sidebar { padding-block-start: max(var(--space-20), env(safe-area-inset-top)); }
+  .rail, .sidebar nav, .review-sessions { gap: var(--space-8); }
+  .rail-brand { margin-block-end: var(--space-16); }
+  .sidebar { padding-inline: var(--space-16); }
+  .brand-desktop, .sidebar nav button, .new-review, .session-select { padding-inline: var(--space-12); }
+  .sidebar-label { margin: 0 var(--space-12) var(--space-8); }
+  .tool-sidebar { margin-block-start: var(--space-24); }
+  .sidebar nav button, .new-review { gap: var(--space-8); padding-block: var(--space-8); }
+  .review-sessions {
+    margin: var(--space-8) calc(-1 * var(--space-4)) 0;
+    padding: var(--space-4);
+  }
+  .session-select { gap: var(--space-4); }
+  .site-logout { inset-block-start: var(--space-8); inset-inline-end: var(--space-8); }
+
+  #tool-title { margin-block-end: var(--space-24); }
+  .panel { display: grid; grid-row: span 3; grid-template-rows: subgrid; }
+  .panel-head, .panel-foot {
+    gap: var(--space-12);
+    padding: var(--space-8) var(--space-20);
+  }
+  .panel textarea { padding: var(--space-12) var(--space-20) var(--space-20); }
+  #status { flex: 1; min-width: 0; }
+
+  .review-heading { gap: var(--space-8); margin-block-end: var(--space-16); }
+  .review-heading h1 { margin-block-end: var(--space-4); }
+  .review-messages { gap: var(--space-16); margin-block-end: var(--space-16); }
+  .review-message h3 { margin-block-end: var(--space-8); }
+  .review-message-user { padding: var(--space-8) var(--space-12); }
+  .review-message-files { margin-block-start: var(--space-8); }
+  .result-section { margin-block-start: var(--space-16); }
+  .result-section h4, .review-finding h5 { margin-block-end: var(--space-8); }
+  .review-finding { margin-block-start: var(--space-8); padding: var(--space-12); }
+  .review-finding h5, .review-form, .review-actions, .review-selected-files { gap: var(--space-8); }
+  .review-form { padding: var(--space-12); }
+  .review-selected-files li { padding-inline-start: var(--space-8); }
+  .review-reupload { padding: var(--space-8) var(--space-12); }
+  .review-reupload p { margin-block-end: var(--space-8); }
+  #review-text { padding: var(--space-4) var(--space-8); }
+  #review-status { margin-inline: var(--space-8); }
 }

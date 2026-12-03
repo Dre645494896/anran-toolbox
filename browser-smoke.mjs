@@ -106,7 +106,20 @@ try {
   await evaluate(`document.querySelector('[data-tool=mn]').click()`);
   const columns = () => evaluate("getComputedStyle(document.querySelector('.panels')).gridTemplateColumns.split(' ').length");
   assert.equal(await columns(), 2);
+  const desktopCopyAligned = () => evaluate(`(() => {
+    const buttons = ['#translate', '#copy'].map(selector => document.querySelector(selector));
+    const [translateRect, copyRect] = buttons.map(button => button.getBoundingClientRect());
+    const [sourceFooter, resultFooter] = buttons.map(button => button.parentElement.getBoundingClientRect());
+    const centerY = rect => rect.top + rect.height / 2;
+    return buttons.every(button => button.parentElement.classList.contains('panel-foot'))
+      && Math.abs(centerY(translateRect) - centerY(copyRect)) < 1
+      && Math.abs(sourceFooter.height - resultFooter.height) < 1
+      && Math.abs(resultFooter.right - copyRect.right - 20) < 1
+      && document.documentElement.scrollWidth <= innerWidth;
+  })()`);
+  assert.ok(await desktopCopyAligned());
   await start('您好');
+  assert.ok(await desktopCopyAligned());
   await eventually(async () => (await status()) === '正在翻译…');
   assert.equal(await disabled(), true);
   assert.equal(await evaluate("document.querySelector('#output').value"), 'Сайн байна уу?\n');
@@ -120,6 +133,19 @@ try {
   await evaluate("navigator.clipboard.writeText = async () => { throw new Error('clipboard denied'); }; document.querySelector('#copy').click();");
   await eventually(async () => (await status()).includes('手动复制'));
   assert.ok(await evaluate("document.querySelector('#output').selectionEnd > 0"));
+  await cdp('Emulation.setDeviceMetricsOverride', { width: 761, height: 800, deviceScaleFactor: 1, mobile: false });
+  await eventually(desktopCopyAligned);
+  const previousStatus = await status();
+  await evaluate("document.querySelector('#status').textContent = '请手动复制已选中的译文。'.repeat(12)");
+  assert.ok(await desktopCopyAligned());
+  await evaluate(`document.querySelector('#status').textContent = ${JSON.stringify(previousStatus)}; document.querySelector('#copy').focus()`);
+  await cdp('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: false });
+  await eventually(() => evaluate("document.querySelector('#copy').parentElement.classList.contains('panel-head')"));
+  assert.equal(await evaluate("document.activeElement.id"), 'copy');
+  assert.equal(await columns(), 1);
+  await cdp('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+  await eventually(desktopCopyAligned);
+  await cdp('Emulation.setDeviceMetricsOverride', { width: 1100, height: 800, deviceScaleFactor: 1, mobile: false });
   await evaluate(`document.querySelector('[data-tool=en]').click()`);
   assert.equal(await evaluate("document.querySelector('#output').lang"), 'en');
   await start('你好，安然！');
