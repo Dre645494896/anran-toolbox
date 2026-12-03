@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { request as httpRequest } from 'node:http';
+import { readFile } from 'node:fs/promises';
 import { createApp } from './server.mjs';
 
 const site = { origin: 'https://toolbox.example', password: 'test-access-password-only', sessionSecret: 'standalone-test-session-secret-32+' };
@@ -58,14 +59,25 @@ test('site gate protects assets, review capability and translation without CORS 
     const login = await request(path);
     assert.equal(login.status, 200);
     assert.match(login.headers.get('content-security-policy'), /form-action 'self'/);
+    assert.match(login.headers.get('content-security-policy'), /img-src 'self'/);
     assert.match(login.headers.get('cache-control'), /no-store/);
     const html = await login.text();
     assert.match(html, /action="\/api\/login"/);
+    assert.match(html, /<link rel="icon" type="image\/png" href="\/anran-icon\.png">/);
     assert.doesNotMatch(html, /app\.mjs|review-ui\.mjs/);
   }
   assert.equal((await request('/login.css')).status, 200);
   assert.equal((await request('/.env')).status, 404);
-  for (const path of ['/app.mjs', '/style.css', '/anran-icon.png', '/review-ui.mjs', '/review-history.mjs', '/review-limits.mjs', '/sse.mjs', '/api/review', '/api/review/booklet']) {
+  const icon = await request('/anran-icon.png');
+  assert.equal(icon.status, 200);
+  assert.equal(icon.headers.get('content-type'), 'image/png');
+  assert.deepEqual(Buffer.from(await icon.arrayBuffer()), await readFile(new URL('./anran-icon.png', import.meta.url)));
+  const iconHead = await request('/anran-icon.png', { method: 'HEAD' });
+  assert.equal(iconHead.status, 200);
+  assert.equal(iconHead.headers.get('content-type'), 'image/png');
+  assert.equal((await fetch(`${url}/anran-icon.png`)).status, 403);
+  assert.equal((await request('/anran-icon.png', { method: 'POST', headers: { Origin: site.origin } })).status, 401);
+  for (const path of ['/app.mjs', '/style.css', '/review-ui.mjs', '/review-history.mjs', '/review-limits.mjs', '/sse.mjs', '/api/review', '/api/review/booklet']) {
     assert.equal((await request(path)).status, 401, path);
   }
   const login = (password, origin = site.origin) => request('/api/login', { method: 'POST', headers: { Origin: origin }, body: new URLSearchParams({ password }) });
