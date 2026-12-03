@@ -10,12 +10,18 @@
 </head>
 <body>
   <canvas class="login-aurora" aria-hidden="true"></canvas>
-  <main aria-label="安然工具箱登录">
-    <form method="post" action="/api/login">
-      <input type="password" id="password" name="password" aria-label="访问密码" placeholder="访问密码" autocomplete="current-password" enterkeyhint="go" maxlength="128" required>
-      <!-- login-error -->
-      <button type="submit">进入网站</button>
-    </form>
-  </main>
+  <div class="login-layout">
+    <main aria-label="安然工具箱登录">
+      <form method="post" action="/api/login">
+        <input type="password" id="password" name="password" aria-label="访问密码" placeholder="访问密码" autocomplete="current-password" enterkeyhint="go" maxlength="128" required>
+        <!-- login-error -->
+        <button type="submit">进入网站</button>
+      </form>
+    </main>
+    <footer class="login-footer">
+      <p class="login-copyright">Copyright ©2026 翟德瑞 版权所有</p>
+      <p class="login-rights">本网站及全部源代码、设计、内容均归翟德瑞所有，未经书面授权，禁止任何形式的复制、二次开发、篡改及商用。</p>
+    </footer>
+  </div>
 </body>
 </html>

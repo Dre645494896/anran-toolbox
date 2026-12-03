@@ -22,6 +22,20 @@ $('site-logout').addEventListener('click', async event => {
 });
 const form = $('form'), source = $('source'), output = $('output'), translate = $('translate');
 const copy = $('copy'), status = $('status'), count = $('count');
+const resultHeading = copy.parentElement;
+const resultFooter = status.parentElement;
+const desktopLayout = matchMedia('(width > 760px)');
+
+function placeCopyButton() {
+  const destination = desktopLayout.matches ? resultFooter : resultHeading;
+  if (copy.parentElement === destination) return;
+  const hadFocus = document.activeElement === copy;
+  destination.append(copy);
+  if (hadFocus) copy.focus({ preventScroll: true });
+}
+
+desktopLayout.addEventListener('change', placeCopyButton);
+placeCopyButton();
 const buttons = [...document.querySelectorAll('[data-tool]')];
 const isLocal = location.origin.startsWith('http://127.0.0.1:');
 const tools = {
