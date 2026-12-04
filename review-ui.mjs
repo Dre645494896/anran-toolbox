@@ -106,6 +106,21 @@ export function initReview({ isLocal, onSelect }) {
   const $ = name => document.getElementById(`review-${name}`);
   const [form, text, filesInput, submit, retry, status] = ['form', 'text', 'files', 'submit', 'retry', 'status'].map($);
   const messages = $('messages'), sessionsList = $('sessions');
+  const selected = $('selected-files'), formInput = text.parentElement;
+  const desktop = matchMedia('(width > 760px)');
+  const activity = element('p', null, 'review-activity');
+  activity.setAttribute('role', 'status');
+  activity.hidden = true;
+
+  function syncLayout() {
+    const focusedIndex = Array.from(selected.children).indexOf(document.activeElement?.parentElement);
+    if (desktop.matches && selected.nextElementSibling !== formInput) formInput.before(selected);
+    if (!desktop.matches && formInput.nextElementSibling !== selected) formInput.after(selected);
+    renderMessages();
+    renderComposer();
+    if (focusedIndex >= 0) selected.children[focusedIndex]?.querySelector('button')?.focus({ preventScroll: true });
+  }
+  desktop.addEventListener('change', syncLayout);
   const endpoint = '/api/review';
   const sessions = new Map(), working = new Map();
   let current, database, pending, probing = false, capabilities, bookletCapabilities, boot, generation = 0;
@@ -148,7 +163,7 @@ export function initReview({ isLocal, onSelect }) {
   }
 
   function state(id) {
-    if (!working.has(id)) working.set(id, { draft: '', cache: [], expected: lastUser(sessions.get(id))?.files || [], stage: '', message: '', error: false });
+    if (!working.has(id)) working.set(id, { draft: '', cache: [], expected: lastUser(sessions.get(id))?.files || [], sentFiles: true, stage: '', message: '', error: false });
     return working.get(id);
   }
 
@@ -255,6 +270,8 @@ export function initReview({ isLocal, onSelect }) {
     $('view').classList.toggle('review-idle', empty);
     messages.hidden = empty;
     if (empty) return;
+    const work = state(current);
+    const activeTurn = desktop.matches && work.request ? session.messages.at(-1) : null;
     for (const message of session.messages) {
       const item = element('article', null, `review-message review-message-${message.role}`);
       if (message.role === 'assistant') item.append(resultBlock(message.result));
@@ -266,10 +283,21 @@ export function initReview({ isLocal, onSelect }) {
           for (const file of message.files) fileList.append(element('li', file.name));
           item.append(fileList);
         }
-        if (message.outcome === 'incomplete') item.append(element('p', '此轮未完成', 'review-incomplete'));
+        if (message.outcome === 'incomplete' && message !== activeTurn) item.append(element('p', '此轮未完成', 'review-incomplete'));
       }
       messages.append(item);
     }
+    messages.append(activity);
+    renderActivity();
+  }
+
+  function renderActivity() {
+    if (!current) return;
+    const work = state(current);
+    const message = desktop.matches ? (work.request ? work.message : work.feedback) || '' : '';
+    activity.hidden = !message;
+    activity.dataset.stage = work.stage;
+    if (activity.textContent !== message) activity.textContent = message;
   }
 
   function validateFiles(files) {
@@ -292,10 +320,11 @@ export function initReview({ isLocal, onSelect }) {
     text.readOnly = busy;
     $('attach').disabled = filesInput.disabled = busy;
     $('clear-files').disabled = busy;
-    const selected = $('selected-files'), missing = !work.cache.length && work.expected.length > 0;
-    if (selected.dataset.revision !== String(work.filesRevision ?? 0) || selected.dataset.busy !== String(busy) || selected.dataset.session !== current) {
+    const draftFiles = desktop.matches && work.sentFiles ? [] : work.cache;
+    const missing = !work.cache.length && work.expected.length > 0 && (!desktop.matches || !work.sentFiles);
+    if (selected.dataset.revision !== String(work.filesRevision ?? 0) || selected.dataset.busy !== String(busy) || selected.dataset.session !== current || selected.dataset.desktop !== String(desktop.matches)) {
       selected.replaceChildren();
-      for (const [index, file] of work.cache.entries()) {
+      for (const [index, file] of draftFiles.entries()) {
         const item = element('li');
         const remove = button('×', 'attachment-remove');
         remove.setAttribute('aria-label', `移除附件：${file.name}`);
@@ -314,14 +343,16 @@ export function initReview({ isLocal, onSelect }) {
       selected.dataset.revision = String(work.filesRevision ?? 0);
       selected.dataset.busy = String(busy);
       selected.dataset.session = current;
+      selected.dataset.desktop = String(desktop.matches);
     }
-    selected.hidden = !work.cache.length;
+    selected.hidden = !draftFiles.length;
     $('reupload').hidden = !missing;
     $('reupload-text').textContent = missing ? `附件原件不再可用：${work.expected.map(file => file.name).join('、')}。继续审核这些文件前请重新上传。` : '';
     const otherPending = pending && !busy;
     const disabled = Boolean(pending) || (capabilities?.enabled === false && !isBooklet(work.cache));
-    const invalidFiles = validateFiles(work.cache);
-    submit.disabled = !pending && (disabled || Boolean(missing || invalidFiles) || length > MAX_TEXT || (!work.draft.trim() && !work.cache.length));
+    const invalidFiles = validateFiles(draftFiles);
+    const cannotSend = pending || (capabilities?.enabled === false && !isBooklet(draftFiles));
+    submit.disabled = !pending && (cannotSend || Boolean(missing || invalidFiles) || length > MAX_TEXT || (!work.draft.trim() && !draftFiles.length));
     submit.dataset.running = String(Boolean(pending));
     const actionLabel = otherPending ? '停止另一对话的审核' : pending ? '停止审核' : '发送审核';
     submit.setAttribute('aria-label', actionLabel);
@@ -330,10 +361,11 @@ export function initReview({ isLocal, onSelect }) {
     const failed = last?.role === 'user' && last.outcome === 'incomplete';
     retry.hidden = busy || !failed;
     const retryFilesMatch = failed && sameFiles(last.files, work.cache);
-    retry.disabled = disabled || !retryFilesMatch || Boolean(invalidFiles);
+    retry.disabled = disabled || !retryFilesMatch || Boolean(validateFiles(work.cache));
     const needsRetryFiles = failed && last.files.length && !retryFilesMatch;
+    const formMessage = desktop.matches && (busy || work.feedback === work.message) ? '' : work.message;
     const message = otherPending ? '另一段对话正在审核，完成或取消后可发送。'
-      : work.message || invalidFiles || (needsRetryFiles ? '重试原请求需重新选择原附件，也可发送新的审核要求。' : '');
+      : formMessage || invalidFiles || (needsRetryFiles ? '重试原请求需重新选择原附件，也可发送新的审核要求。' : '');
     if (status.textContent !== message) status.textContent = message;
     status.dataset.error = String(Boolean(work.error && work.message || invalidFiles));
     if (work.stage) status.dataset.stage = work.stage;
@@ -383,13 +415,14 @@ export function initReview({ isLocal, onSelect }) {
     work.request = pending = undefined; // Invalidate before abort so late SSE cannot render or persist.
     request.abort();
     work.stage = '';
-    work.message = '审核已停止，可以重试。';
+    work.message = work.feedback = '审核已停止，可以重试。';
     work.error = false;
     if (id !== current) {
       const visibleWork = state(current);
       visibleWork.message = '另一段对话的审核已停止。';
       visibleWork.error = false;
     }
+    if (id === current && desktop.matches) renderMessages();
     renderComposer();
     if (id !== current) text.focus();
     else (retry.disabled ? $('attach') : retry).focus();
@@ -401,20 +434,24 @@ export function initReview({ isLocal, onSelect }) {
     const request = new AbortController();
     const headers = { Accept: 'text/event-stream' };
     const previousVersion = session.messages.findLast(message => message.role === 'assistant')?.result.version;
+    // Sent files stay in the short-lived cache for retry, outside the desktop draft.
+    const files = !isRetry && desktop.matches && work.sentFiles ? [] : work.cache;
     const outgoing = isRetry ? session.messages.at(-1) : {
-      role: 'user', text: work.draft.trim(), files: work.cache.map(fileMetadata), outcome: 'incomplete',
+      role: 'user', text: work.draft.trim(), files: files.map(fileMetadata), outcome: 'incomplete',
     };
     const history = historyFor(isRetry ? session.messages.slice(0, -1) : session.messages);
     const meta = { text: outgoing.text, history };
     if (previousVersion) meta.previousVersion = previousVersion;
     const body = new FormData();
     body.append('meta', JSON.stringify(meta));
-    for (const file of work.cache) body.append('files', file);
+    for (const file of files) body.append('files', file);
     work.expected = outgoing.files;
-    retainFiles(work, work.cache);
+    work.sentFiles = true;
+    retainFiles(work, files);
     work.request = request;
     pending = { id, request };
     work.stage = 'connecting';
+    work.feedback = '';
     work.message = '正在连接审核服务…';
     work.error = false;
     if (!isRetry) {
@@ -425,6 +462,7 @@ export function initReview({ isLocal, onSelect }) {
     renderSidebar();
     renderMessages();
     renderComposer();
+    if (desktop.matches) activity.scrollIntoView({ block: 'nearest' });
     submit.focus({ preventScroll: true });
     const alive = () => work.request === request && sessions.has(id);
     const visible = () => current === id;
@@ -433,7 +471,8 @@ export function initReview({ isLocal, onSelect }) {
     const timeout = setTimeout(() => request.abort(), 500_000);
     try {
       const response = await fetch(booklet ? `${endpoint}/booklet` : endpoint, { method: 'POST', headers, body, signal: request.signal, credentials: 'same-origin', redirect: 'error' });
-      if (!alive() || request.signal.aborted) return;
+      if (!alive()) return;
+      request.signal.throwIfAborted();
       if (response.status === 401) { location.replace('/'); return; }
       if (!response.ok) {
         const payload = await response.json().catch(() => null);
@@ -450,7 +489,10 @@ export function initReview({ isLocal, onSelect }) {
         if (event === 'status') {
           if (typeof payload.stage === 'string') work.stage = payload.stage;
           if (typeof payload.message === 'string') work.message = payload.message;
-          if (visible()) renderComposer();
+          if (visible()) {
+            renderActivity();
+            renderComposer();
+          }
         } else if (event === 'error') {
           if (typeof payload.message === 'string' && payload.message) failure = payload.message;
           throw new Error('Review service error');
@@ -463,15 +505,11 @@ export function initReview({ isLocal, onSelect }) {
       if (!result || request.signal.aborted) throw new Error('Review stream ended before completion');
       delete outgoing.outcome;
       session.messages.push({ role: 'assistant', text: JSON.stringify(result), result });
-      work.message = result.preview ? '本机 OCR 预检完成' : result.partial ? '部分页面完成审核，请查看覆盖范围' : '审核完成';
+      work.message = desktop.matches ? '' : result.preview ? '本机 OCR 预检完成' : result.partial ? '部分页面完成审核，请查看覆盖范围' : '审核完成';
       updateSession(session);
-      if (visible()) {
-        renderMessages();
-        messages.lastElementChild?.scrollIntoView({ block: 'nearest' });
-      }
     } catch {
       if (alive()) {
-        work.message = request.signal.aborted ? '审核已超时，请重试。' : failure;
+        work.message = work.feedback = request.signal.aborted ? '审核已超时，请重试。' : failure;
         work.error = true;
       }
     } finally {
@@ -480,12 +518,17 @@ export function initReview({ isLocal, onSelect }) {
         work.request = pending = undefined;
         work.stage = '';
         const restoreFocus = document.activeElement === submit;
+        if (visible()) {
+          renderMessages();
+          if (!work.error) messages.querySelector('.review-message:last-of-type')?.scrollIntoView({ block: 'nearest' });
+        }
         renderComposer();
         if (restoreFocus) (visible() && !retry.hidden && !retry.disabled ? retry : text).focus({ preventScroll: true });
       }
     }
   }
 
+  syncLayout();
   showSettings();
   $('new').addEventListener('click', () => { newSession(); onSelect(); });
   $('attach').addEventListener('click', () => filesInput.click());
@@ -505,7 +548,8 @@ export function initReview({ isLocal, onSelect }) {
     if (!current || !picked.length) return;
     const work = state(current);
     if (work.request) return;
-    const next = work.cache.length ? [...work.cache, ...picked.filter(file => !work.cache.some(old => sameFile(file, old)))] : picked;
+    const draftFiles = desktop.matches && work.sentFiles ? [] : work.cache;
+    const next = draftFiles.length ? [...draftFiles, ...picked.filter(file => !draftFiles.some(old => sameFile(file, old)))] : picked;
     const error = validateFiles(next);
     work.message = error;
     work.error = Boolean(error);
@@ -515,6 +559,7 @@ export function initReview({ isLocal, onSelect }) {
       const matches = previous.map(file => next.find(item => sameFile(item, file)));
       const nextFiles = matches.length === next.length && matches.every(Boolean) ? matches : next;
       retainFiles(work, nextFiles);
+      work.sentFiles = false;
       work.expected = nextFiles.map(fileMetadata);
     }
     renderComposer();

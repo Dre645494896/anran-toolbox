@@ -232,6 +232,8 @@ main:has(.review-workspace:not([hidden])) { background: #fafbfe; padding-block: 
   .review-finding h5, .review-form, .review-actions, .review-selected-files { gap: var(--space-8); }
   .review-form { padding: var(--space-12); }
   .review-selected-files li { padding-inline-start: var(--space-8); }
+  .review-selected-files li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .review-activity { justify-self: start; margin: 0; padding: 8px 12px; border-radius: 12px; background: #eef2fc; color: #354664; font-size: .85rem; line-height: 1.5; }
   .review-reupload { padding: var(--space-8) var(--space-12); }
   .review-reupload p { margin-block-end: var(--space-8); }
   #review-text { padding: var(--space-4) var(--space-8); }
