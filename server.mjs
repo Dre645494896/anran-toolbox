@@ -105,6 +105,8 @@ export function createApp({ key, site, cloud, review, fetchUpstream = fetch, fir
       // Render's health-check Host can be a verified alternate domain. This probe returns no feature data.
       if (isRead && req.url === '/api/health') {
         res.setHeader('X-Anran-Site-Gate', '1');
+        const revision = process.env.RENDER_GIT_COMMIT;
+        if (/^[a-f0-9]{40}$/.test(revision ?? '')) res.setHeader('X-Anran-Revision', revision);
         return json(res, 200, 'ok');
       }
       if (req.headers.host !== requestAuth.host) return json(res, 403, '请使用工具箱的正式网址。');
