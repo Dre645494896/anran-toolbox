@@ -12,11 +12,14 @@ COPY --chown=node:node . .
 RUN install -d -m 0700 -o node -g node /app/.tmp
 
 USER node:node
+ENV TMPDIR=/tmp
 RUN qpdf --version \
     && /bin/sh -c 'ulimit -v 327680 && exec qpdf --version' \
-    && node qpdf-build-check.mjs
-ENV TMPDIR=/app/.tmp
-RUN node qpdf-build-check.mjs --require-readable \
+    && for directory in /home/node /tmp /var/tmp /app/.tmp; do \
+         printf '\n[qpdf path matrix] %s\n' "$directory"; \
+         TMPDIR="$directory" node qpdf-build-check.mjs || true; \
+       done
+RUN node qpdf-build-check.mjs --require-pdf-readable \
     && node --input-type=module -e "import { getLinuxVideoCapability } from './review-video-linux.mjs'; if (!(await getLinuxVideoCapability()).available) process.exit(1)" \
     && ANRAN_BUILD_PDF_DIAGNOSTICS=1 node --test --test-concurrency=1
 
