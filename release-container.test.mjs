@@ -7,6 +7,7 @@ import { Readable } from 'node:stream';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import test from 'node:test';
+import { setTimeout as delay } from 'node:timers/promises';
 import { PDFDocument } from 'pdf-lib';
 import sharp from 'sharp';
 import { getLinuxVideoCapability } from './review-video-linux.mjs';
@@ -137,7 +138,13 @@ test('Linux Docker image serves authenticated compression and video evidence', {
   const largeVideo = new FormData();
   largeVideo.set('meta', '{}');
   largeVideo.set('files', new Blob([oversize], { type: 'video/mp4' }), 'large.mp4');
-  const rejected = await request('/api/review/video', { method: 'POST', body: largeVideo });
+  // The report connection can finish before the server releases its slot after file cleanup.
+  let rejected = await request('/api/review/video', { method: 'POST', body: largeVideo });
+  for (let attempt = 0; rejected.status === 429 && attempt < 8; attempt++) {
+    await rejected.arrayBuffer();
+    await delay(50);
+    rejected = await request('/api/review/video', { method: 'POST', body: largeVideo });
+  }
   assert.equal(rejected.status, 413);
   assert.match((await rejected.json()).message, /50 MiB/u);
   const largeImage = new FormData();
