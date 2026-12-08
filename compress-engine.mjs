@@ -504,7 +504,20 @@ function pdfProcess(args) {
 function pdfCommand(args, signal, maxBuffer = 4096, encoding = 'utf8') {
   const [command, commandArgs] = pdfProcess(args);
   return exec(command, commandArgs, { signal, maxBuffer, encoding, killSignal: 'SIGKILL',
-    env: { ...process.env, LC_ALL: 'C' } });
+    env: { ...process.env, LC_ALL: 'C' } }).catch(error => {
+    const expectedUnencrypted = args.includes('--is-encrypted') && error.code === 2 && !error.stderr?.length;
+    if (!expectedUnencrypted && !signal?.aborted) {
+      const operation = args.slice(1).map(arg => arg.split('=')[0]).filter(arg => /^--[a-z-]+$/u.test(arg));
+      pdfBuildDiagnostic(operation.join(' '), error.code, error.signal, error.stderr);
+    }
+    throw error;
+  });
+}
+
+function pdfBuildDiagnostic(operation, exit, signal, stderr) {
+  if (process.env.ANRAN_BUILD_PDF_DIAGNOSTICS !== '1') return;
+  const diagnostic = Buffer.isBuffer(stderr) ? stderr.subarray(0, 1000).toString('utf8') : String(stderr ?? '').slice(0, 1000);
+  console.info('[qpdf build check]', JSON.stringify({ operation, exit, signal, diagnostic }));
 }
 
 const PDF_NO_RECOVERY = ['--suppress-recovery'];
@@ -647,9 +660,13 @@ async function rewritePdf(input, output, signal, budget, { recover = false, upda
       if (stderr.length > 4096) cancel();
     });
     child.on('error', reject);
-    child.once('close', code => {
+    child.once('close', (code, childSignal) => {
       const accepted = recover ? code === 3 && xrefRecoveryOnly(stderr, input) : code === 0 && !stderr.trim();
-      accepted ? resolve() : reject(new Error('qpdf failed'));
+      if (accepted) resolve();
+      else {
+        pdfBuildDiagnostic(recover ? 'recover' : 'rewrite', code, childSignal, stderr);
+        reject(new Error('qpdf failed'));
+      }
     });
   });
   signal.addEventListener('abort', cancel, { once: true });

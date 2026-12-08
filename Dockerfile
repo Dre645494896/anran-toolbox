@@ -12,7 +12,8 @@ COPY --chown=node:node . .
 
 USER node
 RUN qpdf --version \
+    && /bin/sh -c 'ulimit -v 327680 && exec qpdf --version' \
     && node --input-type=module -e "import { getLinuxVideoCapability } from './review-video-linux.mjs'; if (!(await getLinuxVideoCapability()).available) process.exit(1)" \
-    && node --test --test-concurrency=1
+    && ANRAN_BUILD_PDF_DIAGNOSTICS=1 node --test --test-concurrency=1
 
 CMD ["node", "server.mjs"]
