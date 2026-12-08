@@ -49,6 +49,32 @@ test('configured Whisper path preserves video availability when Whisper is insta
   assert.deepEqual(probe(env), { ...expected, available: false, ocr: false, speech: true });
 });
 
+test('cancellation releases the media slot and retains the exact reason', async t => {
+  const dir = await fixtureDirectory(t);
+  const path = join(dir, 'upload.mp4');
+  await writeFile(path, 'test');
+  const flag = join(dir, 'probe-started');
+  await writeFile(join(dir, 'ffprobe'), `#!/bin/sh\nif [ -e '${flag}' ]; then exit 1; fi\n: > '${flag}'\nexec /bin/sleep 30\n`, { mode: 0o700 });
+  const evaluate = `import assert from 'node:assert/strict';
+    import { access } from 'node:fs/promises';
+    import { setTimeout } from 'node:timers/promises';
+    import { processReviewVideo } from ${JSON.stringify(new URL('./review-video-linux.mjs', import.meta.url).href)};
+    const controller = new AbortController();
+    const reason = new Error('upload aborted');
+    const running = processReviewVideo(process.argv[1], { signal: controller.signal });
+    const cancelled = assert.rejects(running, error => error === reason);
+    while (!await access(${JSON.stringify(flag)}).then(() => true, () => false)) await setTimeout(10);
+    const queuedController = new AbortController();
+    const queued = processReviewVideo(process.argv[1], { signal: queuedController.signal });
+    const rejected = assert.rejects(queued, error => error === reason);
+    queuedController.abort(reason);
+    await rejected;
+    controller.abort(reason);
+    await cancelled;
+    await assert.rejects(processReviewVideo(process.argv[1]), { code: 'INVALID_VIDEO' });`;
+  execFileSync(process.execPath, ['--input-type=module', '-e', evaluate, path], { env: { ...process.env, PATH: dir }, timeout: 3500 });
+});
+
 test('visual evidence reports actual sparse-frame timestamps across 30-second windows', { skip: externalTools }, async t => {
   const dir = await fixtureDirectory(t);
   const path = join(dir, 'sparse.mov');

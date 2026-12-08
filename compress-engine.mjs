@@ -659,7 +659,9 @@ async function rewritePdf(input, output, signal, budget, { recover = false, upda
     await Promise.all([written, exited]);
   } catch (error) {
     cancel();
-    await Promise.allSettled([written, exited]);
+    const [writeResult] = await Promise.allSettled([written, exited]);
+    // Closing a bounded output stream can make qpdf exit before the pipeline rejects.
+    if (writeResult.status === 'rejected' && writeResult.reason instanceof CompressionError) throw writeResult.reason;
     throw error;
   } finally {
     signal.removeEventListener('abort', cancel);
