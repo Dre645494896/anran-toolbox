@@ -36,8 +36,8 @@ test('Linux Docker image serves authenticated compression and video evidence', {
   const evidence = [];
   const server = createApp({ production: true, key: 'synthetic-fixture-key',
     site: { origin, password, sessionSecret: 'synthetic-release-session-32-bytes-minimum' },
-    review: { directPdf: true, standards: { version: 'test-v1', rules: [
-      { id: 'TEST', text: '检查示例年份。', source: '合成样本', required: true, appliesTo: '物料' },
+    review: { directPdf: true, standards: { version: 'test-v1', notes: '合成样本验证', rules: [
+      { id: 'TEST', text: '检查示例年份。', source: '合成样本', excerpt: '', required: true, appliesTo: '物料' },
     ] } },
     async fetchUpstream(_url, options) {
       const { messages } = JSON.parse(options.body);
