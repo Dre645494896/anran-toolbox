@@ -1,4 +1,4 @@
-import { FILE_BYTES as MAX_ATTACHMENT, MAX_FILES } from './review-limits.mjs';
+import { FILE_BYTES as MAX_ATTACHMENT, MAX_FILES, VIDEO_BYTES as MAX_VIDEO, VIDEO_NAME as VIDEO } from './review-limits.mjs';
 import { readSse } from './sse.mjs';
 import { openReviewHistory } from './review-history.mjs';
 
@@ -7,6 +7,9 @@ const PDF = /\.pdf$/i;
 const HOLD_TIME = 15 * 60 * 1000;
 const DOCUMENT = /\.(docx|xlsx|pptx|pdf)$/i;
 const IMAGE = /\.(png|jpe?g|webp)$/i;
+const MAX_VIDEO_RESPONSE = 2_000_000;
+const UPLOAD_TIMEOUT = 430_000;
+const REVIEW_TIMEOUT = 500_000;
 const TEXT_LIST = value => Array.isArray(value) && value.every(item => typeof item === 'string');
 const FINDING_FIELDS = ['severity', 'location', 'observation', 'suggestion', 'basis'];
 const SEVERITY = new Map([['严重', 'high'], ['一般', 'medium'], ['建议', 'low'], ['high', 'high'], ['medium', 'medium'], ['low', 'low']]);
@@ -15,7 +18,7 @@ const sameFile = (a, b) => a.name === b.name && a.size === b.size && a.lastModif
 const sameFiles = (a, b) => a.length === b.length && a.every((file, index) => sameFile(file, b[index]));
 const chars = text => Array.from(text);
 const lastUser = session => session.messages.findLast(message => message.role === 'user');
-const resultKeys = ['version', 'versionChanged', 'scope', 'limitations', 'findings', 'manualChecks'];
+const resultKeys = ['version', 'versionChanged', 'scope', 'coverage', 'limitations', 'findings', 'manualChecks'];
 const newId = () => globalThis.crypto.randomUUID();
 const date = new Intl.DateTimeFormat('zh-CN', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 
@@ -32,9 +35,87 @@ function button(text, className) {
   return node;
 }
 
+// XHR supplies upload progress. Adapt its incremental response text to the shared SSE reader.
+function uploadVideo(url, body, signal, onProgress, onUploaded) {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    const expectedUrl = new URL(url, location.href).href;
+    const encoder = new TextEncoder();
+    let stream, offset = 0, settled = false, responseStarted = false;
+
+    function close(error, abort = false) {
+      if (settled) return;
+      settled = true;
+      signal.removeEventListener('abort', onAbort);
+      if (error) {
+        if (responseStarted) stream.error(error);
+        else reject(error);
+      }
+      if (abort) xhr.abort();
+    }
+
+    function onAbort() { close(signal.reason, true); }
+
+    function receive(done) {
+      if (settled || !xhr.status) return;
+      if (xhr.responseURL !== expectedUrl || xhr.responseText.length > MAX_VIDEO_RESPONSE) {
+        close(new Error('Invalid video review response'), true);
+        return;
+      }
+      const ok = xhr.status >= 200 && xhr.status < 300;
+      if (!ok) {
+        if (!done) return;
+        close();
+        resolve({ ok, status: xhr.status, json: async () => JSON.parse(xhr.responseText) });
+        return;
+      }
+      if (!responseStarted) {
+        const headers = new Headers({ 'Content-Type': xhr.getResponseHeader('Content-Type') || '' });
+        if (!/^text\/event-stream\b/i.test(headers.get('Content-Type'))) {
+          close(new Error('No video review stream'), true);
+          return;
+        }
+        const responseBody = new ReadableStream({
+          start(controller) { stream = controller; },
+          cancel() { close(undefined, true); },
+        });
+        responseStarted = true;
+        resolve({ ok, status: xhr.status, headers, body: responseBody });
+      }
+      // Avoid re-encoding half of a supplementary character at a progress boundary.
+      const available = xhr.responseText.slice(offset);
+      const chunk = done ? available : available.replace(/[\uD800-\uDBFF]$/, '');
+      if (chunk) {
+        offset += chunk.length;
+        stream.enqueue(encoder.encode(chunk));
+      }
+      if (done) {
+        close();
+        stream.close();
+      }
+    }
+
+    if (signal.aborted) { reject(signal.reason); return; }
+    xhr.open('POST', url);
+    xhr.setRequestHeader('Accept', 'text/event-stream');
+    xhr.upload.addEventListener('progress', onProgress);
+    xhr.upload.addEventListener('load', onUploaded);
+    xhr.addEventListener('progress', () => receive(false));
+    xhr.addEventListener('load', () => {
+      if (!xhr.status) close(new Error('No video review response'));
+      else receive(true);
+    });
+    xhr.addEventListener('error', () => close(new Error('Video review connection failed')));
+    xhr.addEventListener('abort', () => close(new Error('Video review connection closed')));
+    signal.addEventListener('abort', onAbort, { once: true });
+    try { xhr.send(body); }
+    catch (error) { close(error, true); }
+  });
+}
+
 function readResult(data) {
   if (!data || typeof data.version !== 'string' || typeof data.versionChanged !== 'boolean' ||
-      typeof data.scope !== 'string' || !TEXT_LIST(data.limitations) || !TEXT_LIST(data.manualChecks) ||
+      typeof data.scope !== 'string' || (data.coverage !== undefined && !TEXT_LIST(data.coverage)) || !TEXT_LIST(data.limitations) || !TEXT_LIST(data.manualChecks) ||
       !Array.isArray(data.findings) || !data.findings.every(finding => finding && FINDING_FIELDS.every(field => typeof finding[field] === 'string'))) {
     throw new Error('Invalid review result');
   }
@@ -55,18 +136,23 @@ function listBlock(title, items) {
   return block;
 }
 
-function resultBlock(result) {
+function resultBlock(result, video) {
   const block = element('section', null, 'review-result');
-  block.append(element('h3', result.preview ? 'OCR 预检（未进行模型审核）' : result.partial ? '部分审核结果' : '审核结果'));
+  const previewTitle = video ? '视频预检（未进行模型审核）' : 'OCR 预检（未进行模型审核）';
+  block.append(element('h3', result.preview ? previewTitle : result.partial ? '部分审核结果' : '审核结果'));
   const version = element('p', result.version ? `审核标准版本：${result.version}` : '审核标准版本未提供', 'result-version');
   if (!result.preview) block.append(version);
   if (result.versionChanged) block.append(element('p', '审核标准已更新，本轮结果依据上方所示版本。', 'review-notice'));
   const scope = element('section', null, 'result-section');
   scope.append(element('h4', '审核范围'), element('p', result.scope));
-  block.append(scope, listBlock('审核限制', result.limitations));
+  block.append(scope);
+  if (result.coverage?.length) block.append(listBlock('扫描与审核覆盖', result.coverage));
+  block.append(listBlock('审核限制', result.limitations));
   const findings = element('section', null, 'result-section');
   findings.append(element('h4', `审核发现 · ${result.findings.length}`));
-  if (!result.findings.length) findings.append(element('p', result.preview ? '预检只报告页码覆盖，不生成审核意见。' : '本轮未列出问题；请结合审核限制和人工核对项复核。'));
+  if (!result.findings.length) findings.append(element('p', result.preview
+    ? (video ? '预检报告视频处理范围。请查看审核限制和人工核对项。' : '预检只报告页码覆盖，不生成审核意见。')
+    : '本轮未列出问题；请结合审核限制和人工核对项复核。'));
   for (const finding of result.findings) {
     const card = element('article', null, 'review-finding');
     const heading = element('h5');
@@ -122,6 +208,10 @@ export function initReview({ isLocal, onSelect }) {
   }
   desktop.addEventListener('change', syncLayout);
   const endpoint = '/api/review';
+  const originalFormats = filesInput.accept;
+  const videoAllowed = () => desktop.matches && capabilities?.video === true;
+  const maxVideo = () => Number.isSafeInteger(capabilities?.videoMaxBytes) ? capabilities.videoMaxBytes : MAX_VIDEO;
+  const videoLimitLabel = () => `${maxVideo() / 1024 ** 2} MiB`;
   const sessions = new Map(), working = new Map();
   let current, database, pending, probing = false, capabilities, bookletCapabilities, boot, generation = 0;
   const isBooklet = files => (isLocal || capabilities?.directPdf === true) && files.length === 1 && PDF.test(files[0].name) && (capabilities?.enabled === false || capabilities?.directPdf === true);
@@ -135,8 +225,8 @@ export function initReview({ isLocal, onSelect }) {
   }
 
   function showSettings() {
-    const message = capabilities?.enabled === false ? (isLocal && bookletCapabilities?.enabled !== false ? '正式审核尚未配置。可选一个不超过 100 MiB 的 PDF，仅做本机 OCR 预检。' : '审核标准尚未配置，当前无法提交审核。')
-        : capabilities?.images === false ? '当前未启用图片审核，可提交文本和文档。' : '';
+    const message = capabilities?.enabled === false ? (videoAllowed() ? '常规审核尚未配置。可提交视频。' : isLocal && bookletCapabilities?.enabled !== false ? '正式审核尚未配置。可选一个不超过 100 MiB 的 PDF，仅做本机 OCR 预检。' : '审核标准尚未配置，当前无法提交审核。')
+        : capabilities?.images === false ? `当前未启用图片审核，可提交文本和文档${videoAllowed() ? '或视频' : ''}。` : '';
     $('settings').textContent = message;
     $('settings').hidden = !message;
   }
@@ -270,12 +360,14 @@ export function initReview({ isLocal, onSelect }) {
     $('view').classList.toggle('review-idle', empty);
     messages.hidden = empty;
     if (empty) return;
+    let video = false;
     const work = state(current);
     const activeTurn = desktop.matches && work.request ? session.messages.at(-1) : null;
     for (const message of session.messages) {
       const item = element('article', null, `review-message review-message-${message.role}`);
-      if (message.role === 'assistant') item.append(resultBlock(message.result));
+      if (message.role === 'assistant') item.append(resultBlock(message.result, video));
       else {
+        video = message.files.some(file => VIDEO.test(file.name));
         item.append(element('h3', '你'));
         if (message.text) item.append(element('p', message.text));
         if (message.files.length) {
@@ -301,16 +393,31 @@ export function initReview({ isLocal, onSelect }) {
   }
 
   function validateFiles(files) {
-    if (files.some(file => file.size > MAX_ATTACHMENT)) return '单个附件不能超过 100 MiB。请压缩或分拆后再上传。';
+    const videos = files.filter(file => VIDEO.test(file.name));
+    const allowVideo = videoAllowed();
+    if (desktop.matches && videos.length && !allowVideo) return '当前审核服务未启用视频，请移除视频后重试。';
+    if (allowVideo && videos.length > 1) return '每次只能审核一个视频。请移除已添加的视频再更换。';
+    if (allowVideo && videos.some(file => file.size > maxVideo())) return `视频不能超过 ${videoLimitLabel()}。请压缩或剪短后再上传。`;
+    if (files.some(file => (!allowVideo || !VIDEO.test(file.name)) && file.size > MAX_ATTACHMENT)) return '单个附件不能超过 100 MiB。请压缩或分拆后再上传。';
     if (isBooklet(files)) return !files[0].size ? '不能上传空文件。' : bookletCapabilities?.enabled === false ? '当前本机没有可用的逐页 PDF 处理能力。' : '';
     if (files.length > MAX_FILES) return '最多上传 5 个附件。';
-    if (files.some(file => !DOCUMENT.test(file.name) && !IMAGE.test(file.name))) return '含有不支持的附件格式。';
+    if (files.some(file => !DOCUMENT.test(file.name) && !IMAGE.test(file.name) && !(allowVideo && VIDEO.test(file.name)))) return '含有不支持的附件格式。';
     if (files.some(file => !file.size)) return '不能上传空文件。';
     if (capabilities?.images === false && files.some(file => IMAGE.test(file.name))) return '审核服务未启用图片，请移除图片后重试。';
     return '';
   }
 
   function renderComposer() {
+    const allowVideo = videoAllowed();
+    const attach = $('attach'), videoHint = $('video-hint');
+    filesInput.accept = allowVideo ? `${originalFormats},.mp4,.mov` : originalFormats;
+    videoHint.hidden = !allowVideo;
+    if (allowVideo) {
+      videoHint.textContent = `可选择或拖入一个 MP4 / MOV，最大 ${videoLimitLabel()}、10 分钟${capabilities.videoSpeech === false ? '。当前仅审核画面和画面文字。' : ''}`;
+      attach.setAttribute('aria-describedby', videoHint.id);
+    }
+    else attach.removeAttribute('aria-describedby');
+    if (!allowVideo) delete form.dataset.dragging;
     if (!current) return;
     const work = state(current), session = sessions.get(current), busy = Boolean(work.request);
     if (text.value !== work.draft) text.value = work.draft;
@@ -349,10 +456,10 @@ export function initReview({ isLocal, onSelect }) {
     $('reupload').hidden = !missing;
     $('reupload-text').textContent = missing ? `附件原件不再可用：${work.expected.map(file => file.name).join('、')}。继续审核这些文件前请重新上传。` : '';
     const otherPending = pending && !busy;
-    const disabled = Boolean(pending) || (capabilities?.enabled === false && !isBooklet(work.cache));
+    const blocked = files => capabilities?.enabled === false && !isBooklet(files) && !(videoAllowed() && files.some(file => VIDEO.test(file.name)));
+    const disabled = Boolean(pending) || blocked(work.cache);
     const invalidFiles = validateFiles(draftFiles);
-    const cannotSend = pending || (capabilities?.enabled === false && !isBooklet(draftFiles));
-    submit.disabled = !pending && (cannotSend || Boolean(missing || invalidFiles) || length > MAX_TEXT || (!work.draft.trim() && !draftFiles.length));
+    submit.disabled = !pending && (blocked(draftFiles) || Boolean(missing || invalidFiles) || length > MAX_TEXT || (!work.draft.trim() && !draftFiles.length));
     submit.dataset.running = String(Boolean(pending));
     const actionLabel = otherPending ? '停止另一对话的审核' : pending ? '停止审核' : '发送审核';
     submit.setAttribute('aria-label', actionLabel);
@@ -370,6 +477,10 @@ export function initReview({ isLocal, onSelect }) {
     status.dataset.error = String(Boolean(work.error && work.message || invalidFiles));
     if (work.stage) status.dataset.stage = work.stage;
     else delete status.dataset.stage;
+    const progress = $('upload-progress');
+    progress.hidden = !desktop.matches || work.stage !== 'uploading-video';
+    if (!progress.hidden && work.uploadPercent != null) progress.value = work.uploadPercent;
+    else progress.removeAttribute('value');
   }
 
   function selectSession(id) {
@@ -442,6 +553,8 @@ export function initReview({ isLocal, onSelect }) {
     const history = historyFor(isRetry ? session.messages.slice(0, -1) : session.messages);
     const meta = { text: outgoing.text, history };
     if (previousVersion) meta.previousVersion = previousVersion;
+    const video = videoAllowed() && files.some(file => VIDEO.test(file.name));
+    const booklet = isBooklet(files);
     const body = new FormData();
     body.append('meta', JSON.stringify(meta));
     for (const file of files) body.append('files', file);
@@ -450,9 +563,10 @@ export function initReview({ isLocal, onSelect }) {
     retainFiles(work, files);
     work.request = request;
     pending = { id, request };
-    work.stage = 'connecting';
+    work.stage = video ? 'uploading-video' : 'connecting';
+    work.message = video ? '正在上传视频及附件…' : '正在连接审核服务…';
+    work.uploadPercent = undefined;
     work.feedback = '';
-    work.message = '正在连接审核服务…';
     work.error = false;
     if (!isRetry) {
       session.messages.push(outgoing);
@@ -467,10 +581,30 @@ export function initReview({ isLocal, onSelect }) {
     const alive = () => work.request === request && sessions.has(id);
     const visible = () => current === id;
     let failure = '未能完成审核，请重试。';
-    const booklet = isBooklet(work.cache);
-    const timeout = setTimeout(() => request.abort(), 500_000);
+    let timeout = setTimeout(() => request.abort(), video ? UPLOAD_TIMEOUT : REVIEW_TIMEOUT);
+    const onUploaded = () => {
+      if (!alive()) return;
+      clearTimeout(timeout);
+      timeout = setTimeout(() => request.abort(), REVIEW_TIMEOUT);
+      if (work.stage !== 'uploading-video') return;
+      work.stage = 'processing-video';
+      work.message = '附件已上传，正在等待视频审核…';
+      if (visible()) {
+        renderActivity();
+        renderComposer();
+      }
+    };
+    const onProgress = event => {
+      if (!alive() || work.stage !== 'uploading-video' || !event.lengthComputable || !event.total) return;
+      const percent = Math.floor(Math.min(100, 100 * event.loaded / event.total));
+      if (work.uploadPercent === percent) return;
+      work.uploadPercent = percent;
+      if (visible() && desktop.matches) $('upload-progress').value = percent;
+    };
     try {
-      const response = await fetch(booklet ? `${endpoint}/booklet` : endpoint, { method: 'POST', headers, body, signal: request.signal, credentials: 'same-origin', redirect: 'error' });
+      const response = await (video
+        ? uploadVideo(`${endpoint}/video`, body, request.signal, onProgress, onUploaded)
+        : fetch(booklet ? `${endpoint}/booklet` : endpoint, { method: 'POST', headers, body, signal: request.signal, credentials: 'same-origin', redirect: 'error' }));
       if (!alive()) return;
       request.signal.throwIfAborted();
       if (response.status === 401) { location.replace('/'); return; }
@@ -505,7 +639,7 @@ export function initReview({ isLocal, onSelect }) {
       if (!result || request.signal.aborted) throw new Error('Review stream ended before completion');
       delete outgoing.outcome;
       session.messages.push({ role: 'assistant', text: JSON.stringify(result), result });
-      work.message = desktop.matches ? '' : result.preview ? '本机 OCR 预检完成' : result.partial ? '部分页面完成审核，请查看覆盖范围' : '审核完成';
+      work.message = desktop.matches ? '' : result.preview ? (video ? '本机视频预检完成' : '本机 OCR 预检完成') : result.partial ? (video ? '部分内容完成审核，请查看审核范围' : '部分页面完成审核，请查看覆盖范围') : '审核完成';
       updateSession(session);
     } catch {
       if (alive()) {
@@ -532,6 +666,7 @@ export function initReview({ isLocal, onSelect }) {
   showSettings();
   $('new').addEventListener('click', () => { newSession(); onSelect(); });
   $('attach').addEventListener('click', () => filesInput.click());
+  desktop.addEventListener('change', () => { showSettings(); renderComposer(); });
   text.addEventListener('keydown', event => {
     if (pending || event.key !== 'Enter' || event.shiftKey || event.ctrlKey || event.altKey || event.metaKey || event.isComposing || event.keyCode === 229 || submit.disabled) return;
     event.preventDefault();
@@ -568,6 +703,21 @@ export function initReview({ isLocal, onSelect }) {
     const picked = Array.from(filesInput.files);
     filesInput.value = '';
     addFiles(picked);
+  });
+  form.addEventListener('dragover', event => {
+    if (!videoAllowed() || !current || state(current).request || !event.dataTransfer?.types.includes('Files')) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = 'copy';
+    form.dataset.dragging = '';
+  });
+  form.addEventListener('dragleave', event => {
+    if (!form.contains(event.relatedTarget)) delete form.dataset.dragging;
+  });
+  form.addEventListener('drop', event => {
+    delete form.dataset.dragging;
+    if (!videoAllowed() || !event.dataTransfer?.types.includes('Files')) return;
+    event.preventDefault();
+    addFiles(Array.from(event.dataTransfer.files));
   });
   form.addEventListener('paste', event => {
     const clipboard = event.clipboardData;

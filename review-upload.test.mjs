@@ -90,6 +90,18 @@ test('accepts generic MIME, duplicate display names, and exact metadata size; te
   await assertClean();
 });
 
+test('video multipart is opt-in and permits one MP4 alongside an ordinary attachment', async t => {
+  const video = [file('样片.mp4', 'video/mp4'), Buffer.from('\0\0\0\x18ftypisom'), line];
+  const chunks = [meta(), ...video, ...pdfPart, end];
+  await rejectWith(receiveReviewUpload(request(chunks)), 415);
+  const staged = await receiveReviewUpload(request(chunks), undefined, { video: true });
+  t.after(staged.cleanup);
+  assert.deepEqual(staged.files.map(it => it.name), ['样片.mp4', '手册.pdf']);
+  await staged.cleanup();
+  await rejectWith(receiveReviewUpload(request([meta(), ...video, ...video, end]), undefined, { video: true }), 413);
+  await assertClean();
+});
+
 const invalidInputs = [
   ['wrong media type', 415, validBody, { 'content-type': 'application/json' }],
   ['missing boundary', 400, validBody, { 'content-type': 'multipart/form-data; x=y' }],
