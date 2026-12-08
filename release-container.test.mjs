@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { request as httpRequest } from 'node:http';
 import { tmpdir } from 'node:os';
+import { Readable } from 'node:stream';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import test from 'node:test';
@@ -50,12 +52,21 @@ test('Linux Docker image serves authenticated compression and video evidence', {
   t.after(() => new Promise(resolve => { server.close(resolve); server.closeAllConnections(); }));
   const base = `http://127.0.0.1:${server.address().port}`;
   let cookies = [];
-  const request = async (path, { headers, ...init } = {}) => {
-    const result = await fetch(base + path, { ...init, headers: { ...localHeaders, ...headers, ...(cookies.length ? { Cookie: cookies.join('; ') } : {}) }, redirect: 'manual' });
-    for (const cookie of result.headers.getSetCookie().map(value => value.split(';')[0])) {
+  const request = async (path, { headers, body, method = 'GET' } = {}) => {
+    const outgoing = new Request(base + path, { method, headers, body });
+    // Use HTTP transport to emulate Render forwarding the verified public Host.
+    const incoming = await new Promise((resolve, reject) => {
+      const client = httpRequest(base + path, { method, headers: {
+        ...Object.fromEntries(outgoing.headers), ...localHeaders, ...(cookies.length ? { Cookie: cookies.join('; ') } : {}),
+      } }, resolve);
+      client.on('error', reject);
+      if (outgoing.body) Readable.fromWeb(outgoing.body).on('error', reject).pipe(client);
+      else client.end();
+    });
+    for (const cookie of (incoming.headers['set-cookie'] ?? []).map(value => value.split(';')[0])) {
       if (!cookies.includes(cookie)) cookies.push(cookie);
     }
-    return result;
+    return new Response(Readable.toWeb(incoming), { status: incoming.statusCode, headers: incoming.headers });
   };
   assert.match(await (await request('/')).text(), /type="password"/u);
   for (const path of ['/api/review', '/api/review/video', '/api/compress', '/api/compress/stage', '/api/compress/estimate', '/api/compress/run']) {
