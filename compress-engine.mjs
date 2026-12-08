@@ -834,7 +834,7 @@ async function compressPdf(input, mode, output, signal, budget) {
     // Strictly parse first. Only a recognized xref *error* can unlock recovery.
     if (error.code !== 2 || !pdfXrefDiagnostic(error.stderr?.trimEnd() ?? '', 'qpdf', input)) throw error;
     const recovered = await runPhase(signal, budget.phaseMs, phaseSignal => inspectPdf(input, phaseSignal, budget, true));
-    source = path.join(directory, 'pdf-repaired');
+    source = path.join(directory, 'repaired.pdf');
     await runPhase(signal, budget.phaseMs, phaseSignal => rewritePdf(input, source, phaseSignal, budget, { recover: true }));
     inspection = await runPhase(signal, budget.phaseMs, phaseSignal => inspectPdf(source, phaseSignal, budget));
     if (inspection.pages !== recovered.pages) openPdfError();
@@ -873,7 +873,7 @@ export async function compressFile({ input, kind, mode, output, signal, budget: 
     if (!source.isFile() || !source.size) deny(415, '待压缩文件为空或格式无效。');
     if (source.size > budget.maxBytes) deny(413, '文件大小超过处理上限。');
     staging = await mkdtemp(path.join(path.dirname(output), '.compress-'));
-    const stagedOutput = path.join(staging, 'result');
+    const stagedOutput = path.join(staging, kind === 'pdf' ? 'result.pdf' : 'result');
     let result = { repaired: false };
     if (isImage) {
       await runPhase(signal, budget.phaseMs, async phaseSignal => {
