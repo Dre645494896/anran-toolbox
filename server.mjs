@@ -6,12 +6,13 @@ import { prompt, canonicalizeTerms } from './prompt.mjs';
 import { englishPrompt, canonicalizeEnglish } from './english-prompt.mjs';
 import { readSse } from './sse.mjs';
 import { readReviewStandards } from './review-standards.mjs';
-import { createSiteAuth } from './site-auth.mjs';
+import { createCompressionSessions, createSiteAuth, parseSiteOrigin, sameOriginWrite } from './site-auth.mjs';
 import { createModelWarmup } from './model-warmup.mjs';
 
 const ENDPOINT = 'https://api.muzeai.top/v1/chat/completions';
 const MAX_CHARS = 20_000;
 const MAX_BODY = 128 * 1024;
+const COMPRESSION_ROUTES = new Set(['/api/compress', '/api/compress/stage', '/api/compress/estimate', '/api/compress/run']);
 const assets = new Map([
   ['/', ['index.html', 'text/html; charset=utf-8']],
   ['/index.html', ['index.html', 'text/html; charset=utf-8']],
@@ -19,6 +20,7 @@ const assets = new Map([
   ['/anran-icon.png', ['anran-icon.png', 'image/png']],
   ['/app.mjs', ['app.mjs', 'text/javascript; charset=utf-8']],
   ['/review-ui.mjs', ['review-ui.mjs', 'text/javascript; charset=utf-8']],
+  ['/compress-ui.mjs', ['compress-ui.mjs', 'text/javascript; charset=utf-8']],
   ['/review-history.mjs', ['review-history.mjs', 'text/javascript; charset=utf-8']],
   ['/review-limits.mjs', ['review-limits.mjs', 'text/javascript; charset=utf-8']],
   ['/sse.mjs', ['sse.mjs', 'text/javascript; charset=utf-8']],
@@ -68,14 +70,16 @@ async function readBody(req, { limit = MAX_BODY, parse = JSON.parse, deadline = 
         catch { reject(400); }
       });
       req.on('error', () => reject(400));
+      req.on('aborted', () => reject(400));
     });
   } finally { clearTimeout(timer); }
 }
 
 const digest = value => createHash('sha256').update(value).digest();
 
-export function createApp({ key, site, cloud, review, fetchUpstream = fetch, firstTimeout = 60_000, idleTimeout = 45_000, onTranslationTiming, production = false } = {}) {
+export function createApp({ key, site, cloud, review, fetchUpstream = fetch, firstTimeout = 60_000, idleTimeout = 45_000, onTranslationTiming, production = false, local = false } = {}) {
   if (production && !site) throw new Error('生产环境必须配置站点访问保护。');
+  if (local && (production || site || cloud)) throw new Error('本机免登录模式不能与受保护模式同时启用。');
   if (site && cloud) throw new Error('站点访问保护不能和旧版云端测试模式同时使用。');
   const auth = site && createSiteAuth(site, { allowLoopback: !production });
   const alternateAuth = site?.alternateOrigin ? createSiteAuth({ ...site, origin: site.alternateOrigin }) : null;
@@ -86,8 +90,10 @@ export function createApp({ key, site, cloud, review, fetchUpstream = fetch, fir
   }
   const passwordHash = cloud && digest(cloud.password);
   const warm = auth && key ? createModelWarmup({ key, fetchUpstream }) : null;
-  let reviewHandler;
-  let remaining = 20, refilledAt = Date.now(), inFlight = 0;
+  const compressionSessions = auth || local ? createCompressionSessions() : null;
+  const translationLimited = Boolean(cloud || auth || local);
+  let reviewHandler, compressHandler;
+  let remaining = 20, refilledAt = Date.now(), inFlight = 0, localTranslationReads = 0;
   let loginAttempts = 0, loginWindow = Date.now();
   const loginSources = new Map();
   return createServer({ requestTimeout: 480_000, headersTimeout: 15_000 }, async (req, res) => {
@@ -97,10 +103,21 @@ export function createApp({ key, site, cloud, review, fetchUpstream = fetch, fir
     res.setHeader('Content-Security-Policy', "default-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'");
     const port = req.socket.localPort;
     const host = `127.0.0.1:${port}`;
+    const localHost = port === 80 ? '127.0.0.1' : host;
     const isRead = req.method === 'GET' || req.method === 'HEAD';
     const isPage = req.url === '/' || req.url === '/index.html';
     const requestAuth = alternateAuth && req.headers.host === alternateAuth.host ? alternateAuth : auth;
-    if (requestAuth) {
+    let compressionScope;
+    const compressionSecure = Boolean(requestAuth && !requestAuth.local);
+    if (local) {
+      res.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
+      if (req.socket.localAddress !== '127.0.0.1' || req.socket.remoteAddress !== '127.0.0.1' ||
+        req.headersDistinct.host?.length !== 1 || req.headers.host !== localHost) {
+        return json(res, 403, '请通过启动窗口显示的本地地址打开网页。');
+      }
+      if (!isRead && !sameOriginWrite(req, `http://${localHost}`)) return json(res, 403, '请从安然工具箱网页提交。');
+      compressionScope = `http://${localHost}`;
+    } else if (requestAuth) {
       res.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
       // Render's health-check Host can be a verified alternate domain. This probe returns no feature data.
       if (isRead && req.url === '/api/health') {
@@ -152,10 +169,10 @@ export function createApp({ key, site, cloud, review, fetchUpstream = fetch, fir
       }
       if (req.url === '/api/logout') {
         if (req.method !== 'POST') return json(res, 405, '请求方法不正确。');
-        res.writeHead(204, { 'Set-Cookie': requestAuth.clearCookie() });
+        res.writeHead(204, { 'Set-Cookie': [requestAuth.clearCookie(), compressionSessions.clearCookie(compressionSecure)] });
         return res.end();
       }
-      const authenticated = requestAuth.hasSession(req.headers.cookie);
+      const authenticated = requestAuth.verifiedSession(req.headers.cookie);
       if (isRead && req.url === '/login') {
         if (!authenticated) return showLogin(res, req.method);
         res.writeHead(303, { Location: '/' });
@@ -166,21 +183,51 @@ export function createApp({ key, site, cloud, review, fetchUpstream = fetch, fir
         if (req.url.startsWith('/api/') || assets.has(req.url)) return json(res, 401, '请先登录安然工具箱。');
         return json(res, 404, '未找到该页面。');
       }
+      compressionScope = `${requestAuth.host}\0${authenticated}`;
       if (isPage && req.method === 'GET' && inFlight === 0) warm?.start();
     } else if (!cloud && req.headers.host !== host) return json(res, 403, '请通过启动窗口显示的本地地址打开网页。');
+    let owner = null;
+    if (compressionScope && (isPage || COMPRESSION_ROUTES.has(req.url))) {
+      owner = compressionSessions.owner(req.headers.cookie, compressionScope, compressionSecure);
+      // Cross-site subresource GETs must not rotate a Strict cookie that the browser withheld.
+      const fetchSite = req.headers['sec-fetch-site'];
+      if (!owner && req.method === 'GET' && (isPage || req.url === '/api/compress') &&
+        (fetchSite === undefined || fetchSite === 'same-origin' || fetchSite === 'none')) {
+        res.setHeader('Set-Cookie', compressionSessions.setCookie(compressionScope, compressionSecure));
+      }
+    }
     if (cloud && req.method === 'GET' && req.url === '/api/health') {
       res.setHeader('X-Anran-Translation-Targets', 'mn, en');
       return json(res, 200, 'ok');
     }
     if (!cloud && isRead && assets.has(req.url)) {
       const [file, type] = assets.get(req.url);
-      try { return asset(res, req.method, readFileSync(new URL(file, import.meta.url)), type); }
-      catch { return json(res, 404, '未找到该页面。'); }
+      try {
+        const contents = readFileSync(new URL(file, import.meta.url), local && isPage ? 'utf8' : null);
+        // The shared client installs its logout handler only when the control exists.
+        return asset(res, req.method, local && isPage ? contents.replace(/<button id="site-logout"[^>]*>[^<]*<\/button>/, '') : contents, type);
+      } catch { return json(res, 404, '未找到该页面。'); }
     }
-    if (req.url === '/api/review' || req.url === '/api/review/booklet') {
+    if (COMPRESSION_ROUTES.has(req.url)) {
+      if (!compressionSessions) return json(res, 404, '未找到该页面。');
+      if (req.url !== '/api/compress' && !owner) {
+        if (!req.complete) res.setHeader('Connection', 'close');
+        return json(res, 401, '请刷新工具箱页面后重试。');
+      }
+      try {
+        compressHandler ??= import('./compress-api.mjs').then(({ createCompressHandler }) => createCompressHandler({ local: local || auth?.local }));
+        return await (await compressHandler)(req, res, { owner });
+      } catch {
+        if (res.destroyed) return;
+        if (!res.headersSent) return json(res, 503, '文件压缩服务暂不可用。');
+        res.destroy();
+        return;
+      }
+    }
+    if (req.url === '/api/review' || req.url === '/api/review/booklet' || req.url === '/api/review/video') {
       try {
         reviewHandler ??= import('./review-api.mjs').then(({ createReviewHandler }) => createReviewHandler({
-          key, cloud, review, fetchUpstream, authorized: Boolean(auth), localOcr: auth ? auth.local : !cloud,
+          key, cloud, review, fetchUpstream, authorized: Boolean(auth || local), localOcr: auth ? auth.local : !cloud,
         }));
         return await (await reviewHandler)(req, res, host);
       } catch {
@@ -198,7 +245,7 @@ export function createApp({ key, site, cloud, review, fetchUpstream = fetch, fir
         res.writeHead(204, { 'Access-Control-Allow-Methods': 'POST', 'Access-Control-Allow-Headers': 'Authorization, Content-Type' });
         return res.end();
       }
-    } else if (!auth && (req.headers.origin !== `http://${host}` || (req.headers['sec-fetch-site'] && req.headers['sec-fetch-site'] !== 'same-origin'))) {
+    } else if (!auth && !local && (req.headers.origin !== `http://${host}` || (req.headers['sec-fetch-site'] && req.headers['sec-fetch-site'] !== 'same-origin'))) {
       return json(res, 403, '请从本地翻译网页提交。');
     }
     if (req.method !== 'POST') return json(res, 405, '请求方法不正确。');
@@ -209,7 +256,13 @@ export function createApp({ key, site, cloud, review, fetchUpstream = fetch, fir
       }
     }
     if (req.headers['content-type']?.split(';')[0].trim().toLowerCase() !== 'application/json') return json(res, 415, '请求格式不正确。');
+    // Bound pending local uploads too, not just already-started model calls.
+    if (local && localTranslationReads + inFlight >= 3) {
+      if (!req.complete) res.setHeader('Connection', 'close');
+      return json(res, 429, '翻译请求较多，请稍候再试。');
+    }
     let body;
+    if (local) localTranslationReads++;
     try { body = await readBody(req); }
     catch (status) {
       if (!res.destroyed) {
@@ -217,7 +270,7 @@ export function createApp({ key, site, cloud, review, fetchUpstream = fetch, fir
         json(res, status, status === 413 ? '原文过长，请分段翻译。' : status === 408 ? '请求超时，请重试。' : '请求格式不正确。');
       }
       return;
-    }
+    } finally { if (local) localTranslationReads--; }
     const target = body?.target ?? 'mn';
     if (target !== 'mn' && target !== 'en') return json(res, 400, '当前服务不支持该翻译方向。');
     const text = body?.text;
@@ -226,7 +279,7 @@ export function createApp({ key, site, cloud, review, fetchUpstream = fetch, fir
     for (const _ of text) if (++chars > MAX_CHARS) return json(res, 413, '原文超过 20,000 个字符，请分段翻译。');
     if (!key) return json(res, 503, '尚未配置 Muze AI 密钥，请在本机填写 .env 后重启服务。');
     if (res.destroyed) return;
-    if (cloud || auth) {
+    if (translationLimited) {
       const now = Date.now();
       if (now - refilledAt >= 60_000) { remaining = 20; refilledAt = now; }
       if (inFlight >= 3 || remaining <= 0) return json(res, 429, '翻译请求较多，请稍候再试。');
@@ -311,7 +364,7 @@ export function createApp({ key, site, cloud, review, fetchUpstream = fetch, fir
     } finally {
       clearTimeout(timer);
       res.off('close', cancel);
-      if (cloud || auth) inFlight--;
+      if (translationLimited) inFlight--;
       try {
         // Observers receive timings and the outcome only. A faulty observer cannot alter the stream.
         if (onTranslationTiming) Promise.resolve(onTranslationTiming({
@@ -337,7 +390,17 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
   }
   // An existing Render deployment using `cloud` must fail closed until the new variables are set.
   const production = mode === 'cloud' || env.NODE_ENV === 'production' || env.RENDER === 'true';
-  const site = { origin: env.SITE_ORIGIN, alternateOrigin: env.SITE_ALTERNATE_ORIGIN, password: env.ACCESS_PASSWORD, sessionSecret: env.SITE_SESSION_SECRET };
+  const loopbackOrigin = new URL(`http://127.0.0.1:${port}`).origin;
+  const siteOrigin = env.SITE_ORIGIN;
+  const isLocalOrigin = siteOrigin && parseSiteOrigin(siteOrigin, { allowLoopback: true })?.protocol === 'http:';
+  const local = mode === 'local' || (!mode && !production && !env.SITE_ALTERNATE_ORIGIN && (!siteOrigin || isLocalOrigin));
+  if (local && (production || env.SITE_ALTERNATE_ORIGIN || (siteOrigin && !isLocalOrigin))) {
+    console.error('本机免登录模式只能使用 127.0.0.1，不可用于生产或配置外网域名。');
+    process.exit(1);
+  }
+  // An old loopback SITE_ORIGIN in .env is informational in passwordless mode;
+  // the exact trusted origin comes from the actual loopback listener and PORT.
+  const site = local ? undefined : { origin: siteOrigin, alternateOrigin: env.SITE_ALTERNATE_ORIGIN, password: env.ACCESS_PASSWORD, sessionSecret: env.SITE_SESSION_SECRET };
   const review = { images: env.REVIEW_IMAGE_ENABLED === '1', directPdf: env.REVIEW_DIRECT_PDF === '1' };
   const standardsPath = process.env.REVIEW_STANDARDS_FILE?.trim();
   if (standardsPath) {
@@ -348,10 +411,10 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
   const onTranslationTiming = env.TRANSLATION_TIMING === '1' ? metrics => {
     console.info('translation_timing', JSON.stringify(Object.fromEntries(Object.entries(metrics).map(([name, value]) => [name, typeof value === 'number' ? Math.round(value) : value]))));
   } : undefined;
-  try { server = createApp({ key, site, review, production, onTranslationTiming }); }
+  try { server = createApp({ key, site, review, production, local, onTranslationTiming }); }
   catch (error) { console.error(error.message); process.exit(1); }
   const isCloud = site?.origin.startsWith('https:');
-  if (site && !isCloud && site.origin !== `http://127.0.0.1:${port}`) {
+  if (site && !isCloud && site.origin !== loopbackOrigin) {
     console.error('本机 SITE_ORIGIN 必须与监听端口一致。');
     process.exit(1);
   }
@@ -360,7 +423,7 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
     process.exitCode = 1;
   });
   server.listen(port, isCloud ? '0.0.0.0' : '127.0.0.1', () => {
-    console.log(isCloud ? `Anran Toolbox listening on port ${port}` : `安然工具箱： http://127.0.0.1:${port}/`);
+    console.log(isCloud ? `Anran Toolbox listening on port ${port}` : `安然工具箱： ${loopbackOrigin}/`);
     if (!key) console.log('尚未配置密钥：请填写项目目录中的 .env，再重启。');
   });
 }

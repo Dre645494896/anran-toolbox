@@ -1,0 +1,9 @@
+**
+!*.mjs
+!*.swift
+!*.html
+!*.css
+!*.png
+!package.json
+!package-lock.json
+!RAYAI_AURORA_NOTICE.md

@@ -8,6 +8,23 @@ Render 同源托管密码页、工具页面和接口。部署时配置 `SITE_ORI
 
 Render 免费实例可能空闲休眠，访问密码页会发起唤醒。成功鉴权后后台用短样例预热 Muze，不阻塞使用；预热效果和真实翻译仍受上游排队和生成影响。翻译仍限并发 3、每分钟 20（仅应用级限额）。
 
+## 正式站日常发布
+
+正式域名 [anrantoolbox.cn](https://anrantoolbox.cn/) 由 Render 服务 `anran-toolbox-review`（`srv-dc6o69dg1s2s73d7rl2g`）提供，跟踪 `release/anran-review`。在 [正式服务设置](https://dashboard.render.com/web/srv-dc6o69dg1s2s73d7rl2g/settings) 的 **Deploy → Auto-Deploy** 选择 **On Commit**，保存后刷新设置页确认该值已生效。
+
+1. 在 `main` 开发并完成本地验证。
+2. 提交 PR，将已验收的变更合入 `release/anran-review`，记录合并提交 SHA。
+3. **On Commit** 生效后，合并会触发 Render 自动构建并部署。在 [正式服务部署列表](https://dashboard.render.com/web/srv-dc6o69dg1s2s73d7rl2g/deploys) 核对部署记录的 **Source** 与合并提交 SHA 一致，并等待状态变为 **Live**。
+4. 检查 [正式站](https://anrantoolbox.cn/) 上的具体改动，并确认 [健康接口](https://anrantoolbox.cn/api/health) 返回 HTTP 200 和 `{"message":"ok"}`。
+
+## Render 文件压缩与视频审核
+
+正式服务使用仓库根目录的 `Dockerfile`。首次切换时，在[正式服务设置](https://dashboard.render.com/web/srv-dc6o69dg1s2s73d7rl2g/settings)打开 **Build → Source → Edit**，保留原仓库与 `release/anran-review` 分支，将 **Runtime** 选为 **Docker**。Dockerfile Path 使用 `./Dockerfile`，Docker Context 使用仓库根目录，Docker Command 留空。保留现有实例规格、正式域名、环境变量和私有审核标准文件。保存发布后，在部署列表确认来源提交与 Live 状态。`render.yaml` 是 `anran-toolbox` 的 Blueprint 模板，正式服务 `anran-toolbox-review` 使用上面的服务设置。
+
+镜像提供 qpdf、FFmpeg、FFprobe 和中英文 Tesseract，并在构建时运行完整 Node 测试。正式版压缩及视频上传的单文件上限为 50 MiB。视频接受最长 10 分钟的 MP4 或 MOV，依赖审核标准和 `REVIEW_DIRECT_PDF=1`。默认提供画面及画面文字审核，口播由人工复核。若在验证过资源配置的镜像中安装了 `whisper-cli`，可将 `REVIEW_VIDEO_WHISPER_MODEL` 指向镜像内的多语言模型绝对路径启用中文转写。
+
+发布后，核对健康接口的 `X-Anran-Revision` 与合并提交一致。用团队密码登录，在桌面完成一次 PDF 或 PNG 的估算与下载，以及一段非敏感 MP4 的画面审核，确认报告包含取证时间和未审核范围。
+
 ## 审核助理可选配置
 
 审核独立于翻译。未配置时，翻译仍可使用，审核入口显示尚未启用。正式材料不要提交进公开仓库，也不要放进 Pages 构建目录。

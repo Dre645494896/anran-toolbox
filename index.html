@@ -21,6 +21,7 @@
       <img class="brand-mark rail-brand" src="./anran-icon.png" width="40" height="40" alt="">
       <button type="button" class="rail-button" data-category="review" aria-label="内容审核" title="内容审核" aria-current="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10zM13 3v7h7m-12 5 2.5 2.5L16 12"/></svg></button>
       <button type="button" class="rail-button" data-category="translate" aria-label="翻译" title="翻译"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h12M9 3v2m-4 4c2 4 5 6 9 8m-1-12C12 10 9 14 3 17m12 4 3-8 3 8m-5-2h4"/></svg></button>
+      <button type="button" class="rail-button" data-category="compress" aria-label="文件压缩" title="文件压缩" aria-controls="compress-view" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4v5h5M19 20v-5h-5M5 9l5-5m9 11-5 5M14 4h5v5M5 15v5h5"/></svg></button>
     </nav>
     <aside class="sidebar" aria-label="工具选项">
       <div class="brand brand-desktop"><span>安然工具箱 <small>ANRAN TOOLBOX</small></span></div>
@@ -36,6 +37,12 @@
         <h2 class="sidebar-label">历史对话</h2>
         <button type="button" class="new-review" id="review-new" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>新建对话</button>
         <ul id="review-sessions" class="review-sessions" aria-label="历史对话"></ul>
+      </div>
+      <div id="compress-sidebar" class="tool-sidebar" hidden>
+        <h2 class="sidebar-label">文件工具</h2>
+        <nav aria-label="文件工具">
+          <button type="button" id="compress-nav" aria-current="page"><span class="tool-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 4v5h5M19 20v-5h-5M5 9l5-5m9 11-5 5M14 4h5v5M5 15v5h5"/></svg></span>文件压缩</button>
+        </nav>
       </div>
     </aside>
   </div>
@@ -76,9 +83,11 @@
         <ul id="review-selected-files" class="review-selected-files" aria-label="待发送附件" hidden></ul>
         <div id="review-reupload" class="review-reupload" hidden><p id="review-reupload-text"></p><button type="button" id="review-clear-files" class="quiet-button">不使用这些附件</button></div>
         <p id="review-status" role="status" aria-live="polite"></p>
+        <progress id="review-upload-progress" aria-label="视频附件上传进度" max="100" hidden></progress>
         <div class="review-actions">
           <input type="file" id="review-files" hidden multiple accept=".docx,.xlsx,.pptx,.pdf,.png,.jpg,.jpeg,.webp">
           <button type="button" id="review-attach" class="composer-icon" aria-label="添加附件" title="添加附件"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 13 6.4-6.4a2.5 2.5 0 0 1 3.5 3.5L9.7 18.3a4 4 0 0 1-5.7-5.7l8.5-8.5"/></svg></button>
+          <span id="review-video-hint" hidden>可选择或拖入一个 MP4 / MOV，最大 500 MiB、10 分钟</span>
           <span id="review-count" class="review-count">0 / 4,000</span>
           <button type="button" id="review-retry" class="quiet-button" hidden>重试</button>
           <button type="submit" id="review-submit" class="composer-icon composer-send" aria-label="发送审核" title="发送审核" disabled>
@@ -88,6 +97,86 @@
         </div>
       </form>
       </div>
+    </section>
+    <section id="compress-view" class="workspace compress-workspace" aria-labelledby="compress-title" hidden>
+      <header class="compress-heading">
+        <h1 id="compress-title" tabindex="-1">文件压缩</h1>
+      </header>
+      <form id="compress-form" class="compress-card">
+        <div id="compress-drop" class="compress-drop">
+          <input id="compress-file" type="file" hidden>
+          <p class="compress-drop-label">将文件拖到这里</p>
+          <button type="button" id="compress-pick" class="quiet-button" aria-describedby="compress-formats" disabled>选择文件</button>
+          <p id="compress-formats" class="compress-hint">正在获取支持的文件格式…</p>
+          <ul id="compress-limits" class="compress-limits" aria-label="各格式的文件大小上限" hidden></ul>
+        </div>
+        <div id="compress-selection" class="compress-selection" hidden>
+          <div>
+            <strong id="compress-filename"></strong>
+            <span id="compress-filesize" class="compress-hint"></span>
+          </div>
+          <button type="button" id="compress-remove" class="quiet-button">移除文件</button>
+        </div>
+        <fieldset id="compress-modes" class="compress-modes" disabled>
+          <legend>压缩方式</legend>
+          <div class="compress-mode-options">
+            <label class="compress-mode">
+              <input type="radio" name="mode" value="preserve" checked aria-describedby="compress-preserve-help">
+              <span><strong id="compress-preserve-label">高画质</strong><small id="compress-preserve-help">优先保留画质与文件内容。</small></span>
+            </label>
+            <label class="compress-mode" hidden>
+              <input type="radio" name="mode" value="smaller" aria-describedby="compress-smaller-help" disabled>
+              <span><strong>更小体积</strong><small id="compress-smaller-help">适用于 JPEG、WebP 和 Office 文档，可能降低图片画质。</small></span>
+            </label>
+            <label class="compress-mode">
+              <input type="radio" name="mode" value="standard" aria-describedby="compress-standard-help" disabled>
+              <span><strong>标准</strong><small id="compress-standard-help">兼顾画质与体积，可能降低图片画质。</small></span>
+            </label>
+            <label class="compress-mode">
+              <input type="radio" name="mode" value="extreme" aria-describedby="compress-extreme-help" disabled>
+              <span><strong>极限</strong><small id="compress-extreme-help">优先缩小体积，画质可能明显下降。</small></span>
+            </label>
+            <label class="compress-mode">
+              <input type="radio" name="mode" value="target" aria-describedby="compress-target-help" disabled>
+              <span><strong>目标大小</strong><small id="compress-target-help">尽量压到指定大小以内，不保证达标。</small></span>
+            </label>
+          </div>
+          <div id="compress-target-fields" class="compress-target" hidden>
+            <label for="compress-target-size">目标文件大小</label>
+            <div class="compress-target-inputs">
+              <input id="compress-target-size" type="number" min="0" step="any" inputmode="decimal" placeholder="例如 500" aria-describedby="compress-target-note">
+              <select id="compress-target-unit" aria-label="目标大小单位">
+                <option value="1024">KiB</option>
+                <option value="1048576">MiB</option>
+              </select>
+            </div>
+            <p id="compress-target-note" class="compress-hint">目标须大于零。过低的目标可能无法达到。</p>
+          </div>
+        </fieldset>
+        <div class="compress-actions">
+          <button id="compress-submit" type="submit" class="primary-button" disabled>开始压缩</button>
+          <button id="compress-estimate" type="button" class="quiet-button" disabled>估算大小</button>
+          <button id="compress-cancel" type="button" class="quiet-button" hidden>取消</button>
+          <button id="compress-retry" type="button" class="quiet-button" hidden>重新连接</button>
+        </div>
+        <div id="compress-upload" class="compress-upload" hidden>
+          <progress id="compress-progress" aria-label="文件上传进度" max="100"></progress>
+          <span id="compress-percent" aria-hidden="true"></span>
+        </div>
+        <p id="compress-status" class="compress-status" role="status"></p>
+        <div id="compress-preview" class="compress-preview" role="status" hidden>
+          <strong id="compress-preview-size"></strong>
+          <p id="compress-preview-note" class="compress-hint"></p>
+        </div>
+        <div id="compress-result" class="compress-result" hidden>
+          <dl aria-label="压缩结果">
+            <div><dt>压缩前</dt><dd id="compress-before"></dd></div>
+            <div><dt>压缩后</dt><dd id="compress-after"></dd></div>
+            <div><dt id="compress-difference-label">体积减少</dt><dd id="compress-savings"></dd></div>
+          </dl>
+          <a id="compress-download" class="compress-download quiet-button" hidden>下载压缩文件</a>
+        </div>
+      </form>
     </section>
   </main>
 </body>

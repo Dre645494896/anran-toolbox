@@ -238,4 +238,79 @@ main:has(.review-workspace:not([hidden])) { background: #fafbfe; padding-block: 
   .review-reupload p { margin-block-end: var(--space-8); }
   #review-text { padding: var(--space-4) var(--space-8); }
   #review-status { margin-inline: var(--space-8); }
+  #review-video-hint { color: var(--muted); font-size: .82rem; }
+  #review-upload-progress { width: calc(100% - 2 * var(--space-8)); margin-inline: var(--space-8); accent-color: #3157ce; }
+  .review-form[data-dragging] { outline: 2px dashed #3157ce; outline-offset: -2px; background: #f8faff; }
+}
+@media (max-width: 760px) {
+  #review-video-hint, #review-upload-progress { display: none; }
+  [data-category=compress], #compress-sidebar, #compress-view { display: none; }
+}
+
+@media (width > 760px) {
+  #compress-nav .tool-icon svg { width: 16px; height: 16px; }
+  .compress-workspace { max-width: 760px; }
+  .compress-heading { margin-bottom: var(--space-24); }
+  .compress-heading h1 { margin: 0; font-size: clamp(1.65rem, 3vw, 2.2rem); letter-spacing: -.035em; }
+  .compress-card {
+    display: grid; gap: var(--space-16); padding: clamp(16px, 2.4vw, 28px);
+    border: 1px solid var(--line); border-radius: var(--radius);
+    background: #fff; box-shadow: 0 14px 40px #3749790d;
+  }
+  .compress-drop {
+    display: grid; justify-items: center; gap: var(--space-8); padding: var(--space-24) var(--space-16);
+    border: 1px dashed #b0bde0; border-radius: 16px; background: #f8faff; text-align: center;
+  }
+  .compress-drop[data-dragging] { border-color: var(--accent); outline: 2px solid var(--accent); outline-offset: -2px; background: #eef3ff; }
+  .compress-drop-label { margin: 0; font-size: 1.08rem; font-weight: 700; }
+  .compress-hint { margin: 0; color: var(--muted); font-size: .82rem; line-height: 1.6; }
+  .compress-limits {
+    display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-4) var(--space-12);
+    margin: 0; padding: 0; list-style: none; color: var(--muted); font-size: .82rem; line-height: 1.6;
+  }
+  .compress-limits li { white-space: nowrap; }
+  .compress-limits strong { color: #182237; font-weight: 650; }
+  .compress-selection {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-12);
+    border: 1px solid var(--line); border-radius: 12px; padding: var(--space-8) var(--space-12);
+  }
+  .compress-selection > div { display: grid; min-width: 0; flex: 1 1 180px; overflow-wrap: anywhere; }
+  .compress-modes { border: 0; min-width: 0; margin: 0; padding: 0; }
+  .compress-modes legend { padding: 0; margin-bottom: var(--space-8); font-size: .93rem; font-weight: 700; }
+  .compress-mode-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: var(--space-8); }
+  .compress-mode {
+    display: flex; align-items: flex-start; gap: var(--space-8); min-width: 0; padding: var(--space-12);
+    border: 1px solid var(--line); border-radius: 12px; cursor: pointer;
+  }
+  .compress-mode:has(input:checked) { background: #f1f5ff; border-color: #a9bbed; }
+  .compress-mode:has(input:disabled) { color: var(--muted); cursor: default; }
+  .compress-mode input { accent-color: var(--accent); margin: .25em 0 0; }
+  .compress-mode input:focus-visible { outline-offset: 3px; }
+  .compress-mode strong { display: block; margin-bottom: var(--space-4); font-size: .93rem; }
+  .compress-mode small { display: block; color: var(--muted); font-size: .8rem; line-height: 1.5; }
+  .compress-target { display: grid; gap: var(--space-8); margin-top: var(--space-12); }
+  .compress-target label { font-size: .86rem; font-weight: 650; }
+  .compress-target-inputs { display: flex; align-items: stretch; gap: var(--space-8); }
+  .compress-target-inputs > * {
+    min-height: 40px; min-width: 0; padding: 6px var(--space-12); border: 1px solid var(--line);
+    border-radius: 10px; background: #fff; color: inherit; font: inherit;
+  }
+  .compress-target-inputs input { width: min(100%, 145px); }
+  .compress-preview { display: grid; gap: var(--space-4); padding: var(--space-12); background: #f8faff; border: 1px solid var(--line); border-radius: 12px; }
+  .compress-preview strong { font-size: .9rem; }
+  .compress-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-8); }
+  .compress-upload { display: flex; align-items: center; gap: var(--space-8); color: var(--muted); font-size: .82rem; }
+  .compress-upload progress { flex: 1; min-width: 0; accent-color: var(--accent); }
+  .compress-upload span { font-variant-numeric: tabular-nums; }
+  .compress-status { margin: 0; color: var(--muted); font-size: .86rem; line-height: 1.5; overflow-wrap: anywhere; }
+  .compress-status:empty { position: absolute; }
+  .compress-result {
+    display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-16);
+    border-top: 1px solid var(--line); padding-top: var(--space-16);
+  }
+  .compress-result dl { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); flex: 1 1 310px; gap: var(--space-12); margin: 0; }
+  .compress-result dt { margin-bottom: var(--space-4); color: var(--muted); font-size: .8rem; }
+  .compress-result dd { margin: 0; font-size: .96rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .compress-download { display: inline-flex; align-items: center; text-decoration: none; font-weight: 650; }
+  .compress-download:active { filter: brightness(.92); }
 }

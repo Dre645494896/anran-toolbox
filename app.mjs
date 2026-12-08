@@ -1,5 +1,6 @@
 import { readSse } from './sse.mjs';
 import { initReview } from './review-ui.mjs';
+import { initCompress } from './compress-ui.mjs';
 
 const $ = id => document.getElementById(id);
 window.addEventListener('pageshow', event => {
@@ -8,7 +9,7 @@ window.addEventListener('pageshow', event => {
     location.reload(); // Revalidate the session on back/forward restoration.
   }
 });
-$('site-logout').addEventListener('click', async event => {
+$('site-logout')?.addEventListener('click', async event => {
   const button = event.currentTarget;
   button.disabled = true;
   button.textContent = '正在退出…';
@@ -83,7 +84,10 @@ const main = $('tool-main'), drawer = $('tool-drawer'), toggle = $('drawer-toggl
 const closeButton = $('drawer-close'), backdrop = $('drawer-backdrop');
 const mobile = matchMedia('(max-width: 760px)');
 const categories = [...document.querySelectorAll('[data-category]')];
+const compressCategory = categories.find(button => button.dataset.category === 'compress');
 const review = initReview({ isLocal, onSelect: () => closeDrawer('review-title') });
+const compress = initCompress($('compress-view'));
+let activeCategory = 'review';
 let drawerOpen = false;
 function renderDrawer() {
   drawer.hidden = mobile.matches && !drawerOpen;
@@ -107,16 +111,31 @@ function closeDrawer(heading) {
   (heading ? $(heading) : toggle).focus();
 }
 function showCategory(category) {
-  const reviewing = category === 'review';
-  $('review-view').hidden = $('review-sidebar').hidden = !reviewing;
-  $('translation-view').hidden = $('translation-sidebar').hidden = reviewing;
+  if (category === 'compress' && !desktopLayout.matches) return;
+  if (activeCategory === 'compress' && category !== 'compress') compress.deactivate();
+  activeCategory = category;
+  $('review-view').hidden = $('review-sidebar').hidden = category !== 'review';
+  $('translation-view').hidden = $('translation-sidebar').hidden = category !== 'translate';
+  $('compress-view').hidden = $('compress-sidebar').hidden = category !== 'compress';
   for (const button of categories) {
     if (button.dataset.category === category) button.setAttribute('aria-current', 'true');
     else button.removeAttribute('aria-current');
   }
-  if (reviewing) review.activate();
+  if (category === 'review') review.activate();
+  if (category === 'compress') compress.activate();
 }
+function syncCompressCategory() {
+  if (!desktopLayout.matches && activeCategory === 'compress') {
+    const restoreFocus = $('compress-view').contains(document.activeElement) || drawer.contains(document.activeElement);
+    showCategory('review');
+    if (restoreFocus) $('review-title').focus();
+  }
+  compressCategory.hidden = !desktopLayout.matches;
+}
+desktopLayout.addEventListener('change', syncCompressCategory);
+syncCompressCategory();
 for (const button of categories) button.addEventListener('click', () => showCategory(button.dataset.category));
+$('compress-nav').addEventListener('click', () => $('compress-title').focus());
 for (const button of buttons) button.addEventListener('click', () => {
   showCategory('translate');
   select(button.dataset.tool);

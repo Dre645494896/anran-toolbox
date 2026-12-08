@@ -1,0 +1,18 @@
+FROM node:22-bookworm-slim
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+      ca-certificates ffmpeg fonts-dejavu-core qpdf tesseract-ocr tesseract-ocr-chi-sim tesseract-ocr-eng \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+COPY --chown=node:node package.json package-lock.json ./
+RUN npm ci --ignore-scripts --include=optional
+COPY --chown=node:node . .
+
+USER node
+RUN qpdf --version \
+    && node --input-type=module -e "import { getLinuxVideoCapability } from './review-video-linux.mjs'; if (!(await getLinuxVideoCapability()).available) process.exit(1)" \
+    && node --test
+
+CMD ["node", "server.mjs"]
