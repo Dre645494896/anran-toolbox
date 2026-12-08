@@ -60,6 +60,13 @@ test('qpdf does not repair missing xref markers or PDFs with additional damage o
     text => text.replace('startxref', 'startXXXX')]) {
     const f = await fixture(t, basic, damage);
     assert.notDeepEqual(f.bytes, Buffer.from(await basic.save({ useObjectStreams: false })));
+    await assert.rejects(qpdf(f.input, '--check'), error => {
+      assert.equal(error.code, 2);
+      const diagnostic = error.stderr.toString('utf8');
+      assert.doesNotMatch(diagnostic, /permission denied|operation not permitted|unable to open/iu);
+      assert.match(diagnostic, /xref|trailer|stream/iu);
+      return true;
+    });
     await assert.rejects(f.run(), { status: 415 });
     assert.deepEqual(await readdir(f.dir), ['source.pdf']);
   }
