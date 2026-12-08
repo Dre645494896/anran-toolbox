@@ -45,7 +45,9 @@ test('Linux Docker image serves authenticated compression and video evidence', {
       const { messages } = JSON.parse(options.body);
       if (Array.isArray(messages[1].content)) evidence.push(messages[1].content);
       const report = JSON.stringify({ scope: '已核对合成取证样例', findings: [], manualChecks: [] });
-      return new Response(`data: ${JSON.stringify({ choices: [{ delta: { content: report }, finish_reason: 'stop' }] })}\n\ndata: [DONE]\n\n`);
+      return new Response(`data: ${JSON.stringify({ choices: [{ delta: { content: report }, finish_reason: 'stop' }] })}\n\ndata: [DONE]\n\n`, {
+        headers: { 'Content-Type': 'text/event-stream' },
+      });
     },
   });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
