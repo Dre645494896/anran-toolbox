@@ -1,7 +1,8 @@
 import { spawn } from 'node:child_process';
 import { constants } from 'node:fs';
-import { open } from 'node:fs/promises';
-import { extname, isAbsolute, resolve } from 'node:path';
+import { mkdtemp, open, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { extname, isAbsolute, join, resolve } from 'node:path';
 import { VIDEO_BYTES, VIDEO_DURATION_MS, VIDEO_NAME } from './review-limits.mjs';
 
 const MiB = 1024 * 1024;
@@ -345,9 +346,28 @@ function wav(pcm) {
 }
 
 async function transcribe(run, model, pcm, range) {
-  const result = await run('whisper-cli', ['-m', model, '-f', '-', '-l', 'zh', '-t', '1',
-    '-ng', '-np', '-nf', '-bs', '1', '-oj', '-of', '-'], { timeout: 9500, input: wav(pcm), limit: 128 * 1024 });
-  const json = result.ok && parseJson(result.data);
+  // whisper.cpp reopens /dev/stdout for `-of -`, which Linux cannot do when
+  // Node's child stdout is a socket. Use one private, size-checked JSON file.
+  const directory = await mkdtemp(join(tmpdir(), 'anran-video-speech-')).catch(() => null);
+  if (!directory) return null;
+  const target = join(directory, 'speech');
+  let json;
+  try {
+    const result = await run('whisper-cli', ['-m', model, '-f', '-', '-l', 'zh', '-t', '1',
+      '-ng', '-np', '-nf', '-bs', '1', '-oj', '-of', target], { timeout: 9500, input: wav(pcm) });
+    if (!result.ok) return null;
+    const file = await open(target + '.json', constants.O_RDONLY | constants.O_NOFOLLOW).catch(() => null);
+    if (!file) return null;
+    try {
+      const info = await file.stat();
+      if (!info.isFile() || info.size <= 0 || info.size > 128 * 1024) return null;
+      json = parseJson(await file.readFile());
+    } finally {
+      await file.close();
+    }
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
   if (json?.model?.multilingual !== true || json.params?.language !== 'zh' || !Array.isArray(json.transcription)) return null;
   const segments = [];
   for (const entry of json.transcription) {

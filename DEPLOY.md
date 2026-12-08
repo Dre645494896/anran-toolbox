@@ -21,7 +21,7 @@ Render 免费实例可能空闲休眠，访问密码页会发起唤醒。成功�
 
 正式服务使用仓库根目录的 `Dockerfile`。首次切换时，在[正式服务设置](https://dashboard.render.com/web/srv-dc6o69dg1s2s73d7rl2g/settings)打开 **Build → Source → Edit**，保留原仓库与 `release/anran-review` 分支，将 **Runtime** 选为 **Docker**。Dockerfile Path 使用 `./Dockerfile`，Docker Context 使用仓库根目录，Docker Command 留空。保留现有实例规格、正式域名、环境变量和私有审核标准文件。保存发布后，在部署列表确认来源提交与 Live 状态。`render.yaml` 是 `anran-toolbox` 的 Blueprint 模板，正式服务 `anran-toolbox-review` 使用上面的服务设置。
 
-镜像提供 qpdf、FFmpeg、FFprobe 和中英文 Tesseract，并在构建时运行完整 Node 测试。正式版压缩及视频上传的单文件上限为 50 MiB。视频接受最长 10 分钟的 MP4 或 MOV，依赖审核标准和 `REVIEW_DIRECT_PDF=1`。默认提供画面及画面文字审核，口播由人工复核。若在验证过资源配置的镜像中安装了 `whisper-cli`，可将 `REVIEW_VIDEO_WHISPER_MODEL` 指向镜像内的多语言模型绝对路径启用中文转写。
+镜像提供 qpdf、FFmpeg、FFprobe 和中英文 Tesseract，并在构建时运行完整 Node 测试。正式版压缩及视频上传的单文件上限为 50 MiB。视频接受最长 10 分钟的 MP4 或 MOV，依赖审核标准和 `REVIEW_DIRECT_PDF=1`。默认提供画面及画面文字审核，口播由人工复核。若在验证过资源配置的镜像中安装了 `whisper-cli`，可将 `REVIEW_VIDEO_WHISPER_MODEL` 指向镜像内受信任的多语言 tiny/base GGML 模型绝对路径启用中文转写。
 
 发布后，核对健康接口的 `X-Anran-Revision` 与合并提交一致。用团队密码登录，在桌面完成一次 PDF 或 PNG 的估算与下载，以及一段非敏感 MP4 的画面审核，确认报告包含取证时间和未审核范围。
 
