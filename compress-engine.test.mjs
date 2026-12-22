@@ -12,8 +12,8 @@ import { compressFile, pdfAvailable } from './compress-engine.mjs';
 async function job(t, bytes, kind, mode = 'preserve') {
   const dir = await mkdtemp(path.join(tmpdir(), 'anran-compress-engine-'));
   t.after(() => rm(dir, { recursive: true, force: true }));
-  const input = path.join(dir, 'source');
-  const output = path.join(dir, 'result');
+  const input = path.join(dir, kind === 'pdf' ? 'source.pdf' : 'source');
+  const output = path.join(dir, kind === 'pdf' ? 'result.pdf' : 'result');
   await writeFile(input, bytes);
   const run = overrides => compressFile({ input, output, kind, mode, ...overrides });
   return { run, dir, input, output, result: () => readFile(output) };
@@ -189,7 +189,7 @@ test('qpdf preserves page count and rejects PDF features found in parsed object 
   await assert.rejects(bounded.run({ budget: { maxPdfPages: 1 } }), { status: 413, message: /页数/u });
   await assert.rejects(bounded.run({ budget: { maxPdfPages: 2, maxOutputBytes: 64 } }), { status: 413 });
   await assert.rejects(bounded.run({ budget: { phaseMs: 1 } }), { status: 408 });
-  assert.deepEqual(await readdir(bounded.dir), ['source']);
+  assert.deepEqual(await readdir(bounded.dir), ['source.pdf']);
   const dangerous = pdf.context.register(pdf.context.obj({ Type: 'Action', S: 'JavaScript', JS: PDFString.of('test') }));
   pdf.catalog.set(PDFName.of('Custom'), dangerous);
   const interactive = await job(t, await pdf.save({ useObjectStreams: true }), 'pdf');

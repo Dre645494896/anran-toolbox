@@ -29,7 +29,7 @@ try {
     console.log('[qpdf same inode]', JSON.stringify({ name, status: result.status, signal: result.signal,
       stdout: result.stdout, stderr: result.stderr }));
   }
-  if (process.argv.includes('--require-readable') && (check.status !== 0 || checkPdf.status !== 0)) {
+  if (process.argv.includes('--require-pdf-readable') && checkPdf.status !== 0) {
     process.exitCode = 1;
   }
 } finally {

@@ -690,6 +690,8 @@ const PDF_JPEG_KEYS = new Set(['/Type', '/Subtype', '/Filter', '/Width', '/Heigh
 const PDF_JPEG_MAX_IMAGES = 96;
 const PDF_JPEG_MAX_PIXELS = 800_000_000;
 const PDF_JPEG_MAX_BYTES = 12 * MiB;
+// qpdf retains inline stream data while applying the update under its address-space limit.
+const PDF_JPEG_UPDATE_MAX_BYTES = 48 * MiB;
 const PDF_JPEG_PROFILES = {
   standard: { maxEdge: 3000, quality: 84 },
   extreme: { maxEdge: 1800, quality: 72 },
@@ -774,44 +776,53 @@ async function buildPdfJpegUpdate(input, objects, mode, directory, signal, budge
   let attempts = 0;
   let totalPixels = 0;
   let totalBytes = 0;
-  const updates = {};
-  for (const [key, object] of Object.entries(objects)) {
-    checkAbort(signal);
-    if (attempts >= PDF_JPEG_MAX_IMAGES) break;
-    const ref = /^obj:(\d+) (\d+) R$/u.exec(key);
-    const source = object.stream?.dict;
-    if (!ref || !ordinaryPdfJpeg(source, budget)) continue;
-    const pixels = source['/Width'] * source['/Height'];
-    if (totalPixels + pixels > PDF_JPEG_MAX_PIXELS) continue;
-    attempts++;
-    totalPixels += pixels;
-    let bytes;
-    try {
-      const result = await pdfCommand([input, ...PDF_NO_RECOVERY, `--show-object=${ref[1]},${ref[2]}`,
-        '--raw-stream-data'], signal, PDF_JPEG_MAX_BYTES, 'buffer');
-      if (result.stderr.length) openPdfError();
-      bytes = result.stdout;
-    } catch (error) {
-      checkAbort(signal);
-      if (error.code === 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER') continue; // An oversized candidate stays unchanged.
-      throw error;
-    }
-    let encoded;
-    try { encoded = await encodePdfJpeg(bytes, source, mode, signal, budget); }
-    catch { checkAbort(signal); } // Leave unsupported JPEG variants untouched.
-    if (!encoded || totalBytes + encoded.data.length > budget.maxOutputBytes) continue;
-    totalBytes += encoded.data.length;
-    const datafile = path.join(directory, `pdf-image-${attempts}.jpg`);
-    await writeFile(datafile, encoded.data, { flag: 'wx', mode: 0o600, signal });
-    const dict = { ...source, '/Width': encoded.info.width, '/Height': encoded.info.height };
-    delete dict['/Length']; // qpdf recomputes the stream length.
-    updates[key] = { stream: { dict, datafile } };
-  }
-  if (!Object.keys(updates).length) return;
+  const updateBudget = Math.min(budget.maxOutputBytes, PDF_JPEG_UPDATE_MAX_BYTES);
   const update = path.join(directory, 'pdf-images.json');
-  await writeFile(update, JSON.stringify({ qpdf: [{ jsonversion: 2 }, updates] }),
-    { flag: 'wx', mode: 0o600, signal });
-  return update;
+  let file;
+  try {
+    for (const [key, object] of Object.entries(objects)) {
+      checkAbort(signal);
+      if (attempts >= PDF_JPEG_MAX_IMAGES) break;
+      const ref = /^obj:(\d+) (\d+) R$/u.exec(key);
+      const source = object.stream?.dict;
+      if (!ref || !ordinaryPdfJpeg(source, budget)) continue;
+      const pixels = source['/Width'] * source['/Height'];
+      if (totalPixels + pixels > PDF_JPEG_MAX_PIXELS) continue;
+      attempts++;
+      totalPixels += pixels;
+      let bytes;
+      try {
+        const result = await pdfCommand([input, ...PDF_NO_RECOVERY, `--show-object=${ref[1]},${ref[2]}`,
+          '--raw-stream-data'], signal, PDF_JPEG_MAX_BYTES, 'buffer');
+        if (result.stderr.length) openPdfError();
+        bytes = result.stdout;
+      } catch (error) {
+        checkAbort(signal);
+        if (error.code === 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER') continue; // An oversized candidate stays unchanged.
+        throw error;
+      }
+      let encoded;
+      try { encoded = await encodePdfJpeg(bytes, source, mode, signal, budget); }
+      catch { checkAbort(signal); } // Leave unsupported JPEG variants untouched.
+      if (!encoded || totalBytes + encoded.data.length > updateBudget) continue;
+      totalBytes += encoded.data.length;
+      const dict = { ...source, '/Width': encoded.info.width, '/Height': encoded.info.height };
+      delete dict['/Length']; // qpdf recomputes the stream length.
+      // Use qpdf's inline stream data. Append one image at a time to keep Node memory bounded.
+      const entry = `${JSON.stringify(key)}:${JSON.stringify({ stream: { dict, data: encoded.data.toString('base64') } })}`;
+      if (file) await file.writeFile(`,${entry}`, { signal });
+      else {
+        file = await open(update, 'wx', 0o600);
+        await file.writeFile(`{"qpdf":[{"jsonversion":2},{${entry}`, { signal });
+      }
+    }
+    if (file) {
+      await file.writeFile('}]}', { signal });
+      return update;
+    }
+  } finally {
+    await file?.close();
+  }
 }
 
 async function compressPdf(input, mode, output, signal, budget) {
@@ -834,7 +845,7 @@ async function compressPdf(input, mode, output, signal, budget) {
     // Strictly parse first. Only a recognized xref *error* can unlock recovery.
     if (error.code !== 2 || !pdfXrefDiagnostic(error.stderr?.trimEnd() ?? '', 'qpdf', input)) throw error;
     const recovered = await runPhase(signal, budget.phaseMs, phaseSignal => inspectPdf(input, phaseSignal, budget, true));
-    source = path.join(directory, 'pdf-repaired');
+    source = path.join(directory, 'repaired.pdf');
     await runPhase(signal, budget.phaseMs, phaseSignal => rewritePdf(input, source, phaseSignal, budget, { recover: true }));
     inspection = await runPhase(signal, budget.phaseMs, phaseSignal => inspectPdf(source, phaseSignal, budget));
     if (inspection.pages !== recovered.pages) openPdfError();
@@ -873,7 +884,7 @@ export async function compressFile({ input, kind, mode, output, signal, budget: 
     if (!source.isFile() || !source.size) deny(415, '待压缩文件为空或格式无效。');
     if (source.size > budget.maxBytes) deny(413, '文件大小超过处理上限。');
     staging = await mkdtemp(path.join(path.dirname(output), '.compress-'));
-    const stagedOutput = path.join(staging, 'result');
+    const stagedOutput = path.join(staging, kind === 'pdf' ? 'result.pdf' : 'result');
     let result = { repaired: false };
     if (isImage) {
       await runPhase(signal, budget.phaseMs, async phaseSignal => {

@@ -13,6 +13,8 @@ const maxFrameBytes = 650_000;
 const maxScanBytes = 42 * MiB;
 const sampleRate = 16_000;
 const workMs = 160_000;
+// Tesseract starts both language models for each frame on CPU-limited hosts.
+const ocrFrameTimeoutMs = 7_000;
 const childEnvironment = {
   PATH: process.env.PATH || '/usr/bin:/bin', LANG: 'C', LC_ALL: 'C', OMP_THREAD_LIMIT: '1',
   ...(process.env.TESSDATA_PREFIX ? { TESSDATA_PREFIX: process.env.TESSDATA_PREFIX } : {}),
@@ -286,7 +288,7 @@ async function recognize(run, samples, frames, deadline) {
   for (const { timestampMs, buffer } of [...spread(primary), ...spread(rest)]) {
     if (performance.now() >= deadline) break;
     const result = await run('tesseract', ['stdin', 'stdout', '-l', 'chi_sim+eng', '--psm', '11'], {
-      input: buffer, deadline, timeout: 1400, limit: 16_384,
+      input: buffer, deadline, timeout: ocrFrameTimeoutMs, limit: 16_384,
     });
     if (result.unavailable) break;
     attempted++;

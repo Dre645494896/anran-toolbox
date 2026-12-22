@@ -11,7 +11,8 @@ import { createApp } from './server.mjs';
 if (!process.argv[2] || !globalThis.WebSocket) throw new Error('Pass the browser path and enable the Node WebSocket API.');
 const profile = await mkdtemp(join(tmpdir(), 'mongolian-browser-'));
 const encoder = new TextEncoder();
-let endStream, reviewAborted = false;
+let endStream, finishReview, reviewAborted = false;
+const reviewSubmissions = [];
 const reviewRule = { id: 'TEST-DATE', text: '物料应注明活动日期。', required: true, appliesTo: '测试物料', source: '虚构测试指南 · §1', excerpt: '' };
 const reservation = await new Promise(resolve => {
   const s = createApp();
@@ -21,16 +22,22 @@ const port = reservation.address().port;
 await new Promise(resolve => reservation.close(resolve));
 const url = `http://127.0.0.1:${port}`;
 const password = 'browser-gate-test-password';
-const server = createApp({ site: { origin: url, password, sessionSecret: 'browser-test-random-signing-secret-only' }, key: 'browser-test-only', review: { standards: { version: 'smoke-v1', notes: '非正式，仅用于测试', rules: [reviewRule] } }, fetchUpstream: async (_url, { body, signal }) => {
+const server = createApp({ site: { origin: url, password, sessionSecret: 'browser-test-random-signing-secret-only' }, key: 'browser-test-only', review: { images: true, standards: { version: 'smoke-v1', notes: '非正式，仅用于测试', rules: [reviewRule] } }, fetchUpstream: async (_url, { body, signal }) => {
   const [system, user] = JSON.parse(body).messages;
   if (!user) return new Response('data: [DONE]\n\n', { headers: { 'Content-Type': 'text/event-stream' } });
   const input = user.content;
   if (system.content.includes('安然物料审核助理')) {
-    const submission = JSON.parse(input);
-    if (submission.request === '停止审核测试') return new Promise((_, reject) => signal.addEventListener('abort', () => { reviewAborted = true; reject(signal.reason); }, { once: true }));
-    const report = { scope: '仅核对本次提交的文字。', findings: [{ severity: '一般', materialId: submission.material[0].id, ruleId: 'TEST-DATE', observation: '未提供日期。', suggestion: '补上起止日期。' }], manualChecks: [] };
+    const submission = JSON.parse(Array.isArray(input) ? input[0].text : input);
+    reviewSubmissions.push(submission);
+    const hasImage = submission.material.some(item => item.visual);
+    const report = { scope: '核对本次提交的材料。', findings: [{ severity: '一般', materialId: submission.material[0].id, ruleId: 'TEST-DATE', observation: '未提供日期。', suggestion: '补上起止日期。' }], manualChecks: [] };
     const frame = JSON.stringify({ choices: [{ delta: { content: JSON.stringify(report) }, finish_reason: 'stop' }] });
-    return new Response(`data: ${frame}\n\ndata: [DONE]\n\n`, { headers: { 'Content-Type': 'text/event-stream' } });
+    const done = () => new Response(`data: ${frame}\n\ndata: [DONE]\n\n`, { headers: { 'Content-Type': 'text/event-stream' } });
+    if (hasImage) return new Promise((resolve, reject) => {
+      finishReview = () => resolve(done());
+      signal.addEventListener('abort', () => { reviewAborted = true; reject(signal.reason); }, { once: true });
+    });
+    return done();
   }
   const content = system.content.includes('中文到英文') ? 'Hello, Anran!' : 'Сайн байна уу?\n';
   if (input === '鉴权测试') return new Response(null, { status: 401 });
@@ -205,16 +212,32 @@ try {
   assert.equal(await evaluate(`getComputedStyle(document.querySelector('.review-composer')).position`), 'sticky');
   await evaluate(`(() => {
     const transfer = new DataTransfer();
-    transfer.items.add(new File(['sample'], '物料.pdf', { type: 'application/pdf' }));
+    const bytes = Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jReUAAAAASUVORK5CYII='), ch => ch.charCodeAt(0));
+    transfer.items.add(new File([bytes], '示例附件.png', { type: 'image/png' }));
     document.querySelector('#review-text').dispatchEvent(new ClipboardEvent('paste', { clipboardData: transfer, bubbles: true, cancelable: true }));
   })()`);
-  assert.match(await evaluate(`document.querySelector('#review-selected-files').textContent`), /物料\.pdf/);
-  await evaluate(`document.querySelector('#review-selected-files button').click(); const input = document.querySelector('#review-text'); input.value = '停止审核测试'; input.dispatchEvent(new InputEvent('input', { bubbles: true })); document.querySelector('#review-submit').click();`);
-  await eventually(() => evaluate(`document.querySelector('#review-submit').dataset.running === 'true' && document.querySelector('#review-status').dataset.stage === 'model'`));
-  await evaluate(`document.querySelector('#review-submit').click()`);
+  assert.match(await evaluate(`document.querySelector('#review-selected-files').textContent`), /示例附件\.png/);
+  assert.ok(await evaluate(`document.querySelector('#review-selected-files').getBoundingClientRect().bottom <= document.querySelector('#review-text').getBoundingClientRect().top`));
+  const progress = `document.querySelector('#review-messages .review-activity')`;
+  const sendReview = `document.querySelector('#review-submit').click()`;
+  assert.ok(await evaluate(`${sendReview}; document.querySelector('#review-selected-files').hidden && ${progress}.dataset.stage === 'connecting' && document.querySelector('.review-message-user:last-of-type').textContent.includes('示例附件.png') && !document.querySelector('.review-incomplete')`));
+  await eventually(() => evaluate(`${progress}.dataset.stage === 'model' && !document.querySelector('#review-status').textContent`));
+  await evaluate(`document.querySelector('#review-new').click()`);
+  assert.ok(await evaluate(`!${progress}`));
+  await evaluate(`document.querySelector('.session-select').click()`);
+  assert.equal(await evaluate(`${progress}.dataset.stage`), 'model');
+  await evaluate(sendReview);
   await eventually(() => reviewAborted);
-  assert.equal(await evaluate(`document.querySelector('#review-submit').dataset.running`), 'false');
-  assert.match(await evaluate(`document.querySelector('#review-status').textContent`), /已停止/);
+  assert.match(await evaluate(`${progress}.textContent`), /已停止/);
+  assert.ok(await evaluate(`document.querySelector('.review-incomplete') && !document.querySelector('#review-retry').disabled`));
+  await evaluate(`document.querySelector('#review-retry').click()`);
+  await eventually(() => reviewSubmissions.filter(item => item.material.some(material => material.visual)).length === 2);
+  finishReview();
+  await eventually(() => evaluate(`${progress}.hidden && document.querySelectorAll('.review-result').length === 2`));
+  assert.equal(await evaluate(`document.querySelectorAll('.review-message-files').length`), 1);
+  await evaluate(`const input = document.querySelector('#review-text'); input.value = '下一轮纯文字测试'; input.dispatchEvent(new InputEvent('input', { bubbles: true })); ${sendReview}`);
+  await eventually(() => evaluate(`document.querySelectorAll('.review-result').length === 3`));
+  assert.ok(reviewSubmissions.at(-1).material.every(item => !item.visual));
   await evaluate(`window.confirm = () => true; document.querySelector('.session-delete').click()`);
   await eventually(() => evaluate(`document.querySelector('#review-sessions').hidden && Boolean(document.querySelector('.review-idle'))`));
   await evaluate(`${translationToggle}.click()`);
@@ -225,6 +248,7 @@ try {
   assert.equal(await evaluate(`document.querySelector('#drawer-toggle').getAttribute('aria-expanded')`), 'true');
   await evaluate(`${reviewToggle}.click()`);
   assert.ok(await evaluate('document.documentElement.scrollWidth <= innerWidth'));
+  await eventually(() => evaluate(`document.querySelector('#review-selected-files').previousElementSibling.classList.contains('review-form-input')`));
   await evaluate(`document.querySelector('#drawer-close').click(); document.querySelector('#site-logout').click();`);
   await eventually(() => evaluate(`Boolean(document.querySelector('input[name=password]')) && !document.querySelector('#translate')`));
   console.log('Browser checks passed: site login and logout, translation, review, browser history, and mobile drawer.');
