@@ -188,7 +188,7 @@ function historyFor(messages) {
   return history;
 }
 
-export function initReview({ isLocal, onSelect }) {
+export function initReview({ isLocal, onSelect, toast, noticeText }) {
   const $ = name => document.getElementById(`review-${name}`);
   const [form, text, filesInput, submit, retry, status] = ['form', 'text', 'files', 'submit', 'retry', 'status'].map($);
   const messages = $('messages'), sessionsList = $('sessions');
@@ -220,14 +220,14 @@ export function initReview({ isLocal, onSelect }) {
   let writes = Promise.resolve();
 
   function storageNotice(message) {
-    $('storage').textContent = message;
+    $('storage').textContent = noticeText(message);
     $('storage').hidden = false;
   }
 
   function showSettings() {
     const message = capabilities?.enabled === false ? (videoAllowed() ? '常规审核尚未配置。可提交视频。' : isLocal && bookletCapabilities?.enabled !== false ? '正式审核尚未配置。可选一个不超过 100 MiB 的 PDF，仅做本机 OCR 预检。' : '审核标准尚未配置，当前无法提交审核。')
         : capabilities?.images === false ? `当前未启用图片审核，可提交文本和文档${videoAllowed() ? '或视频' : ''}。` : '';
-    $('settings').textContent = message;
+    $('settings').textContent = noticeText(message);
     $('settings').hidden = !message;
   }
 
@@ -386,10 +386,11 @@ export function initReview({ isLocal, onSelect }) {
   function renderActivity() {
     if (!current) return;
     const work = state(current);
-    const message = desktop.matches ? (work.request ? work.message : work.feedback) || '' : '';
+    const message = desktop.matches && work.request ? work.message : '';
     activity.hidden = !message;
     activity.dataset.stage = work.stage;
-    if (activity.textContent !== message) activity.textContent = message;
+    const display = noticeText(message);
+    if (activity.textContent !== display) activity.textContent = display;
   }
 
   function validateFiles(files) {
@@ -413,7 +414,7 @@ export function initReview({ isLocal, onSelect }) {
     filesInput.accept = allowVideo ? `${originalFormats},.mp4,.mov` : originalFormats;
     videoHint.hidden = !allowVideo;
     if (allowVideo) {
-      videoHint.textContent = `可选择或拖入一个 MP4 / MOV，最大 ${videoLimitLabel()}、10 分钟${capabilities.videoSpeech === false ? '。当前仅审核画面和画面文字。' : ''}`;
+      videoHint.textContent = noticeText(`可选择或拖入一个 MP4 / MOV，最大 ${videoLimitLabel()}、10 分钟${capabilities.videoSpeech === false ? '。当前仅审核画面和画面文字。' : ''}`);
       attach.setAttribute('aria-describedby', videoHint.id);
     }
     else attach.removeAttribute('aria-describedby');
@@ -454,7 +455,7 @@ export function initReview({ isLocal, onSelect }) {
     }
     selected.hidden = !draftFiles.length;
     $('reupload').hidden = !missing;
-    $('reupload-text').textContent = missing ? `附件原件不再可用：${work.expected.map(file => file.name).join('、')}。继续审核这些文件前请重新上传。` : '';
+    $('reupload-text').textContent = missing ? noticeText(`附件原件不再可用：${work.expected.map(file => file.name).join('、')}。继续审核这些文件前请重新上传。`) : '';
     const otherPending = pending && !busy;
     const blocked = files => capabilities?.enabled === false && !isBooklet(files) && !(videoAllowed() && files.some(file => VIDEO.test(file.name)));
     const disabled = Boolean(pending) || blocked(work.cache);
@@ -473,8 +474,12 @@ export function initReview({ isLocal, onSelect }) {
     const formMessage = desktop.matches && (busy || work.feedback === work.message) ? '' : work.message;
     const message = otherPending ? '另一段对话正在审核，完成或取消后可发送。'
       : formMessage || invalidFiles || (needsRetryFiles ? '重试原请求需重新选择原附件，也可发送新的审核要求。' : '');
-    if (status.textContent !== message) status.textContent = message;
-    status.dataset.error = String(Boolean(work.error && work.message || invalidFiles));
+    const error = Boolean(work.error && work.message || invalidFiles);
+    if (status.textContent !== message) {
+      status.textContent = message;
+      if (message) toast(message, error);
+    }
+    status.dataset.error = String(error);
     if (work.stage) status.dataset.stage = work.stage;
     else delete status.dataset.stage;
     const progress = $('upload-progress');
@@ -486,6 +491,7 @@ export function initReview({ isLocal, onSelect }) {
   function selectSession(id) {
     const previous = current;
     current = id;
+    toast('');
     if (previous && sessions.get(previous)?.messages.length === 0 && !working.get(previous)?.draft && !working.get(previous)?.cache.length) forget(previous);
     renderSidebar();
     renderMessages();
@@ -535,12 +541,14 @@ export function initReview({ isLocal, onSelect }) {
     }
     if (id === current && desktop.matches) renderMessages();
     renderComposer();
+    toast(id === current ? work.message : state(current).message);
     if (id !== current) text.focus();
     else (retry.disabled ? $('attach') : retry).focus();
   }
 
   async function run(isRetry) {
     if (!current || pending || (isRetry ? retry.disabled : submit.disabled)) return;
+    toast('');
     const id = current, work = state(id), session = sessions.get(id);
     const request = new AbortController();
     const headers = { Accept: 'text/event-stream' };
@@ -639,12 +647,15 @@ export function initReview({ isLocal, onSelect }) {
       if (!result || request.signal.aborted) throw new Error('Review stream ended before completion');
       delete outgoing.outcome;
       session.messages.push({ role: 'assistant', text: JSON.stringify(result), result });
-      work.message = desktop.matches ? '' : result.preview ? (video ? '本机视频预检完成' : '本机 OCR 预检完成') : result.partial ? (video ? '部分内容完成审核，请查看审核范围' : '部分页面完成审核，请查看覆盖范围') : '审核完成';
+      const completion = result.preview ? (video ? '本机视频预检完成' : '本机 OCR 预检完成') : result.partial ? (video ? '部分内容完成审核，请查看审核范围' : '部分页面完成审核，请查看覆盖范围') : '审核完成';
+      work.message = desktop.matches ? '' : completion;
+      if (visible()) toast(completion);
       updateSession(session);
     } catch {
       if (alive()) {
         work.message = work.feedback = request.signal.aborted ? '审核已超时，请重试。' : failure;
         work.error = true;
+        if (visible()) toast(work.message, true);
       }
     } finally {
       clearTimeout(timeout);

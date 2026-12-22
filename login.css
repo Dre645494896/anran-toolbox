@@ -21,6 +21,7 @@ button:active { background: #dbcef6; }
 .login-layout { display: contents; }
 .login-footer { display: none; }
 @media (width > 760px) {
+  button { border-radius: 10px; }
   .login-layout { display: grid; flex: 1; grid-template-rows: 1fr auto 1fr; }
   .login-layout main { grid-row: 2; padding: 24px; }
   .login-layout form { gap: 12px; }

@@ -19,6 +19,9 @@ const assets = new Map([
   ['/style.css', ['style.css', 'text/css; charset=utf-8']],
   ['/anran-icon.png', ['anran-icon.png', 'image/png']],
   ['/app.mjs', ['app.mjs', 'text/javascript; charset=utf-8']],
+  ['/assistant-ui.mjs', ['assistant-ui.mjs', 'text/javascript; charset=utf-8']],
+  ['/assistant-history.mjs', ['assistant-history.mjs', 'text/javascript; charset=utf-8']],
+  ['/assistant.css', ['assistant.css', 'text/css; charset=utf-8']],
   ['/review-ui.mjs', ['review-ui.mjs', 'text/javascript; charset=utf-8']],
   ['/compress-ui.mjs', ['compress-ui.mjs', 'text/javascript; charset=utf-8']],
   ['/review-history.mjs', ['review-history.mjs', 'text/javascript; charset=utf-8']],
@@ -77,7 +80,7 @@ async function readBody(req, { limit = MAX_BODY, parse = JSON.parse, deadline = 
 
 const digest = value => createHash('sha256').update(value).digest();
 
-export function createApp({ key, site, cloud, review, fetchUpstream = fetch, firstTimeout = 60_000, idleTimeout = 45_000, onTranslationTiming, production = false, local = false } = {}) {
+export function createApp({ key, model = 'gpt-6-luna', site, cloud, review, assistant, fetchUpstream = fetch, firstTimeout = 60_000, idleTimeout = 45_000, onTranslationTiming, production = false, local = false } = {}) {
   if (production && !site) throw new Error('生产环境必须配置站点访问保护。');
   if (local && (production || site || cloud)) throw new Error('本机免登录模式不能与受保护模式同时启用。');
   if (site && cloud) throw new Error('站点访问保护不能和旧版云端测试模式同时使用。');
@@ -89,10 +92,10 @@ export function createApp({ key, site, cloud, review, fetchUpstream = fetch, fir
     throw new Error('云端配置需要 Muze AI 密钥、GitHub Pages 来源和 20–128 字符的访问密码。');
   }
   const passwordHash = cloud && digest(cloud.password);
-  const warm = auth && key ? createModelWarmup({ key, fetchUpstream }) : null;
+  const warm = auth && key ? createModelWarmup({ key, model, fetchUpstream }) : null;
   const compressionSessions = auth || local ? createCompressionSessions() : null;
   const translationLimited = Boolean(cloud || auth || local);
-  let reviewHandler, compressHandler;
+  let reviewHandler, compressHandler, assistantHandler;
   let remaining = 20, refilledAt = Date.now(), inFlight = 0, localTranslationReads = 0;
   let loginAttempts = 0, loginWindow = Date.now();
   const loginSources = new Map();
@@ -100,7 +103,7 @@ export function createApp({ key, site, cloud, review, fetchUpstream = fetch, fir
     res.setHeader('Cache-Control', 'no-store');
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'no-referrer');
-    res.setHeader('Content-Security-Policy', "default-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'");
+    res.setHeader('Content-Security-Policy', "default-src 'self'; img-src 'self' blob:; base-uri 'none'; frame-ancestors 'none'; form-action 'none'");
     const port = req.socket.localPort;
     const host = `127.0.0.1:${port}`;
     const localHost = port === 80 ? '127.0.0.1' : host;
@@ -227,11 +230,24 @@ export function createApp({ key, site, cloud, review, fetchUpstream = fetch, fir
     if (req.url === '/api/review' || req.url === '/api/review/booklet' || req.url === '/api/review/video') {
       try {
         reviewHandler ??= import('./review-api.mjs').then(({ createReviewHandler }) => createReviewHandler({
-          key, cloud, review, fetchUpstream, authorized: Boolean(auth || local), localOcr: auth ? auth.local : !cloud,
+          key, model, cloud, review, fetchUpstream, authorized: Boolean(auth || local), localOcr: auth ? auth.local : !cloud,
         }));
         return await (await reviewHandler)(req, res, host);
       } catch {
         if (!res.headersSent && !res.destroyed) return json(res, 503, '审核服务暂不可用。');
+        if (!res.destroyed) res.end();
+        return;
+      }
+    }
+    if (req.url === '/api/assistant' || req.url === '/api/assistant/chat') {
+      if (!auth && !local) return json(res, 404, '未找到该页面。');
+      try {
+        assistantHandler ??= import('./assistant-api.mjs').then(({ createAssistantHandler }) => createAssistantHandler({
+          ...assistant, key: assistant?.key || key, fetchUpstream, readBody,
+        }));
+        return await (await assistantHandler)(req, res);
+      } catch {
+        if (!res.headersSent && !res.destroyed) return json(res, 503, 'AI 助手暂不可用。');
         if (!res.destroyed) res.end();
         return;
       }
@@ -310,7 +326,7 @@ export function createApp({ key, site, cloud, review, fetchUpstream = fetch, fir
       const upstream = await fetchUpstream(ENDPOINT, {
         method: 'POST', redirect: 'error', signal: controller.signal,
         headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json', Accept: 'text/event-stream' },
-        body: JSON.stringify({ model: 'gpt-6-luna', stream: true,
+        body: JSON.stringify({ model, stream: true,
           messages: [{ role: 'system', content: target === 'en' ? englishPrompt : prompt }, { role: 'user', content: text }] }),
       });
       upstreamHeadersMs = performance.now() - startedAt;
@@ -383,6 +399,7 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
   }
   const env = process.env;
   const key = env.MUZE_API_KEY?.trim();
+  const model = env.MUZE_MODEL?.trim() || undefined;
   const mode = env.DEPLOY_MODE;
   if (mode && !['site', 'cloud', 'local'].includes(mode)) {
     console.error('DEPLOY_MODE 必须为 site、cloud（旧名）或 local。');
@@ -411,7 +428,12 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
   const onTranslationTiming = env.TRANSLATION_TIMING === '1' ? metrics => {
     console.info('translation_timing', JSON.stringify(Object.fromEntries(Object.entries(metrics).map(([name, value]) => [name, typeof value === 'number' ? Math.round(value) : value]))));
   } : undefined;
-  try { server = createApp({ key, site, review, production, local, onTranslationTiming }); }
+  const assistant = {
+    key: env.ASSISTANT_MUZE_API_KEY?.trim(), model: env.ASSISTANT_MODEL?.trim() || model, searchKey: env.BRAVE_SEARCH_API_KEY?.trim(),
+    muzeWebSearch: env.ASSISTANT_MUZE_WEB_SEARCH === '1',
+    imageKey: env.ASSISTANT_IMAGE_MUZE_API_KEY?.trim(), imageModel: env.ASSISTANT_IMAGE_MODEL?.trim(),
+  };
+  try { server = createApp({ key, model, site, review, assistant, production, local, onTranslationTiming }); }
   catch (error) { console.error(error.message); process.exit(1); }
   const isCloud = site?.origin.startsWith('https:');
   if (site && !isCloud && site.origin !== loopbackOrigin) {

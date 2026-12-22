@@ -2,7 +2,7 @@ import { readSse } from './sse.mjs';
 
 const ENDPOINT = 'https://api.muzeai.top/v1/chat/completions';
 
-export function createModelWarmup({ key, fetchUpstream = fetch, cooldown = 300_000, timeout = 8_000 } = {}) {
+export function createModelWarmup({ key, model = 'gpt-6-luna', fetchUpstream = fetch, cooldown = 300_000, timeout = 8_000 } = {}) {
   let active, last = -Infinity;
   const yieldToUser = () => active?.abort();
   function start() {
@@ -17,7 +17,7 @@ export function createModelWarmup({ key, fetchUpstream = fetch, cooldown = 300_0
         const res = await fetchUpstream(ENDPOINT, {
           method: 'POST', redirect: 'error', signal: controller.signal,
           headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json', Accept: 'text/event-stream' },
-          body: JSON.stringify({ model: 'gpt-6-luna', stream: true, messages: [{ role: 'user', content: 'Reply only OK.' }] }),
+          body: JSON.stringify({ model, stream: true, messages: [{ role: 'user', content: 'Reply only OK.' }] }),
         });
         if (!res.ok || !res.body || !/^text\/event-stream\b/i.test(res.headers.get('content-type') || '')) {
           void res.body?.cancel().catch(() => {});

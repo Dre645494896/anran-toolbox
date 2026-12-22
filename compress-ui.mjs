@@ -46,26 +46,25 @@ function downloadName(disposition, original) {
   return original.replace(/(\.[^.]+)$/, '-compressed$1');
 }
 
-export function initCompress(view) {
+export function initCompress(view, toast, noticeText) {
   const $ = id => view.querySelector(`#compress-${id}`);
   const form = $('form'), input = $('file'), dropZone = $('drop');
   const pick = $('pick'), remove = $('remove'), submit = $('submit'), cancel = $('cancel'), retry = $('retry');
-  const modes = [...$('modes').querySelectorAll('[name="mode"]')];
-  const [preserve] = modes;
-  const legacyMode = modes.find(option => option.value === 'smaller');
-  const modeHints = new Map(modes.map(({ value }) => [value, $(`${value}-help`).textContent]));
+  const modes = $('modes'), quality = $('quality'), targetMode = $('target-mode');
+  const preserve = quality.options[0];
   const estimate = $('estimate'), targetSize = $('target-size'), targetUnit = $('target-unit');
   const download = $('download'), upload = $('upload'), progress = $('progress'), percent = $('percent');
   let active = false, capabilities, checking, file, stageToken, request, preview, result, dragDepth = 0;
   let saving = false;
 
   function currentOptions() {
-    const mode = modes.find(option => option.checked).value;
+    const mode = targetMode.value || quality.value;
+    const limit = file && capabilities?.get(formatOf(file.name));
+    if (!limit?.modes.includes(mode)) return null;
     if (mode !== 'target') return { mode };
     // Round down so the submitted byte ceiling never exceeds the entered size.
     const targetBytes = Math.floor(targetSize.valueAsNumber * Number(targetUnit.value));
-    const limit = file && capabilities?.get(formatOf(file.name));
-    return positiveInteger(targetBytes) && targetBytes <= limit?.maxBytes ? { mode, targetBytes } : null;
+    return positiveInteger(targetBytes) && targetBytes <= limit.maxBytes ? { mode, targetBytes } : null;
   }
 
   function clearStage() {
@@ -76,6 +75,7 @@ export function initCompress(view) {
   function report(message, error = false) {
     $('status').dataset.error = String(error);
     if ($('status').textContent !== message) $('status').textContent = message;
+    toast(message, error);
   }
 
   function render() {
@@ -91,16 +91,19 @@ export function initCompress(view) {
       $('filesize').textContent = '';
     }
     remove.disabled = Boolean(request);
-    $('modes').disabled = !file || Boolean(request);
+    modes.disabled = !file || Boolean(request);
     const limit = file && capabilities.get(formatOf(file.name));
     const modern = !capabilities || [...capabilities.values()].some(entry => entry.modes.includes('standard'));
-    for (const option of modes) {
-      option.closest('label').hidden = option !== preserve && (option === legacyMode ? modern : !modern);
-      option.disabled = !limit?.modes.includes(option.value);
-      $(`${option.value}-help`).textContent = file && option.disabled ? '此格式不支持此方式。' : modeHints.get(option.value);
+    for (const option of quality.options) {
+      option.hidden = option !== preserve && (option.value === 'smaller' ? modern : !modern);
+      option.disabled = option.hidden || (Boolean(limit) && !limit.modes.includes(option.value));
     }
-    $('preserve-label').textContent = modern ? '高画质' : '安全压缩';
-    const targetSelected = modes.some(option => option.value === 'target' && option.checked);
+    preserve.textContent = modern ? '高画质' : '安全压缩';
+    const targetSupported = limit?.modes.includes('target');
+    targetMode.options[1].disabled = !targetSupported;
+    targetMode.disabled = Boolean(limit) && !targetSupported;
+    const targetSelected = targetMode.value === 'target';
+    quality.disabled = targetSelected;
     $('target-fields').hidden = !targetSelected;
     targetSize.disabled = !targetSelected;
     const options = currentOptions();
@@ -111,9 +114,9 @@ export function initCompress(view) {
     submit.disabled = disabled;
     estimate.hidden = !modern;
     estimate.disabled = disabled;
-    $('target-note').textContent = limit
+    $('target-note').textContent = noticeText(limit
       ? `${invalidTarget ? '请输入有效大小（至少 1 B）' : '目标须大于零'}且不超过 ${formatBytes(limit.maxBytes)}。${invalidTarget ? '' : '过低的目标可能无法达到。'}`
-      : '目标须大于零。过低的目标可能无法达到。';
+      : '目标须大于零。过低的目标可能无法达到。');
     const phase = phaseLabels[request?.phase];
     submit.textContent = request?.action === 'run' ? phase ?? '正在压缩…' : '开始压缩';
     estimate.textContent = request?.action === 'estimate' ? phase ?? '正在估算…' : '估算大小';
@@ -122,7 +125,7 @@ export function initCompress(view) {
       const { estimatedBytes, lowerBytes, upperBytes, message } = preview;
       const range = lowerBytes !== upperBytes ? `（约 ${formatBytes(lowerBytes)}–${formatBytes(upperBytes)}）` : '';
       $('preview-size').textContent = `预计 ${formatBytes(estimatedBytes)}${range}`;
-      $('preview-note').textContent = message || '估算仅供参考，以实际压缩结果为准。';
+      $('preview-note').textContent = noticeText(message || '估算仅供参考，以实际压缩结果为准。');
     }
     cancel.hidden = !request;
     upload.hidden = request?.phase !== 'upload';
@@ -160,9 +163,7 @@ export function initCompress(view) {
     checking = controller;
     const timeout = setTimeout(() => controller.abort(), 10_000);
     retry.hidden = true;
-    const hint = $('formats');
-    hint.textContent = '正在获取支持的文件格式…';
-    report('');
+    report('正在获取支持的文件格式…');
     try {
       const response = await fetch(endpoint, { credentials: 'same-origin', redirect: 'error', signal: controller.signal });
       if (checking !== controller) return;
@@ -172,8 +173,7 @@ export function initCompress(view) {
       if (checking !== controller) return;
       if (!Array.isArray(data?.formats)) throw new Error();
       const limits = new Map();
-      const items = [];
-      for (const [format, label] of Object.entries(formats)) {
+      for (const format of Object.keys(formats)) {
         if (!data.formats.includes(format)) continue;
         const { maxBytes, uploadMs, processMs, modes: supportedModes } = data.limits?.[format] ?? {};
         if (![maxBytes, uploadMs, processMs].every(positiveInteger)) throw new Error();
@@ -182,21 +182,13 @@ export function initCompress(view) {
         const availableModes = supportedModes ?? legacyModes;
         if (!Array.isArray(availableModes) || !availableModes.includes('preserve')) throw new Error();
         limits.set(format, { maxBytes, uploadMs, processMs, modes: availableModes });
-        const item = document.createElement('li');
-        const name = document.createElement('strong');
-        name.textContent = label;
-        item.append(name, ` ${formatBytes(maxBytes)}`);
-        items.push(item);
       }
       if (!limits.size) throw new Error();
       input.accept = [...limits.keys()].flatMap(format => format === 'jpg' ? ['.jpg', '.jpeg'] : `.${format}`).join(',');
-      $('limits').replaceChildren(...items);
-      $('limits').hidden = false;
-      hint.textContent = '每次压缩一个文件，各格式大小上限如下。';
       capabilities = limits;
+      report('');
     } catch {
       if (checking !== controller) return;
-      hint.textContent = '暂时无法获取支持的文件格式。';
       report('连接压缩服务失败，请重新连接。', true);
       retry.hidden = false;
     } finally {
@@ -228,7 +220,8 @@ export function initCompress(view) {
   }
 
   function resetOptions() {
-    preserve.checked = true;
+    quality.value = 'preserve';
+    targetMode.value = '';
     targetSize.value = '';
     targetUnit.selectedIndex = 0;
     clearFeedback();
@@ -426,7 +419,7 @@ export function initCompress(view) {
     resetOptions();
     pick.focus();
   });
-  $('modes').addEventListener('change', event => {
+  modes.addEventListener('change', event => {
     if (event.target !== targetSize) clearFeedback();
   });
   targetSize.addEventListener('input', clearFeedback);

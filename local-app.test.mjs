@@ -7,6 +7,7 @@ import { promisify } from 'node:util';
 import test from 'node:test';
 import sharp from 'sharp';
 import { createApp } from './server.mjs';
+import { createSiteAuth } from './site-auth.mjs';
 
 const standards = { version: 'test', notes: 'test', rules: [{ id: 'S', text: '检查', source: '测试', excerpt: '', required: true, appliesTo: '样例' }] };
 const endpointFile = fileURLToPath(new URL('./server.mjs', import.meta.url));
@@ -41,13 +42,34 @@ test('explicit local app serves passwordless UI only at the exact loopback Host 
   assert.equal(wrongHost, 403);
   const wrongBind = await serve(t, {}, '::');
   assert.equal((await fetch(wrongBind)).status, 403); // IPv4-mapped IPv6 socket is not the intended listener.
-  for (const path of ['/api/review', '/api/review/booklet', '/api/review/video', '/api/translate', '/api/compress', '/api/compress/stage', '/api/compress/estimate', '/api/compress/run', '/api/logout']) {
+  for (const path of ['/api/review', '/api/review/booklet', '/api/review/video', '/api/translate', '/api/compress', '/api/compress/stage', '/api/compress/estimate', '/api/compress/run', '/api/logout', '/api/assistant/chat']) {
     for (const headers of [{}, { Origin: 'https://example.invalid' }, { Origin: base, 'Sec-Fetch-Site': 'same-site' }]) {
       assert.equal((await fetch(`${base}${path}`, { method: 'POST', headers })).status, 403, path);
     }
   }
   assert.equal((await fetch(`${base}/api/logout`, { method: 'POST', headers: { Origin: base } })).status, 404);
   assert.equal((await fetch(`${base}/api/compress/unsupported`, jsonPost(base, {}))).status, 404);
+});
+
+test('assistant uses the shared site login and keeps its capability probe private', async t => {
+  const site = { origin: 'https://toolbox.example', password: 'assistant-test-password', sessionSecret: 'assistant-test-signing-secret-12345' };
+  const base = await serve(t, { local: false, site });
+  const request = (path, cookie) => new Promise((resolve, reject) => {
+    const headers = { Host: new URL(site.origin).host, ...(cookie && { Cookie: cookie }) };
+    get(`${base}${path}`, { headers }, async response => {
+      try {
+        const chunks = [];
+        for await (const chunk of response) chunks.push(chunk);
+        resolve({ status: response.statusCode, body: JSON.parse(Buffer.concat(chunks).toString('utf8')) });
+      } catch (error) { reject(error); }
+    }).once('error', reject);
+  });
+  assert.equal((await request('/api/assistant')).status, 401);
+  assert.equal((await request('/assistant-ui.mjs')).status, 401);
+  const cookie = createSiteAuth(site).setCookie().split(';')[0];
+  assert.deepEqual(await request('/api/assistant', cookie), {
+    status: 200, body: { chat: false, search: false, image: false },
+  });
 });
 
 test('local app enables staged multipart review and keeps translation rate limits', async t => {
