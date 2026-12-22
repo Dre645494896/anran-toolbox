@@ -1,5 +1,7 @@
 import { readSse } from './sse.mjs';
 import { initReview } from './review-ui.mjs';
+import { initCompress } from './compress-ui.mjs';
+import { initAssistant } from './assistant-ui.mjs';
 
 const $ = id => document.getElementById(id);
 window.addEventListener('pageshow', event => {
@@ -8,7 +10,7 @@ window.addEventListener('pageshow', event => {
     location.reload(); // Revalidate the session on back/forward restoration.
   }
 });
-$('site-logout').addEventListener('click', async event => {
+$('site-logout')?.addEventListener('click', async event => {
   const button = event.currentTarget;
   button.disabled = true;
   button.textContent = '正在退出…';
@@ -25,6 +27,64 @@ const copy = $('copy'), status = $('status'), count = $('count');
 const resultHeading = copy.parentElement;
 const resultFooter = status.parentElement;
 const desktopLayout = matchMedia('(width > 760px)');
+
+function noticeText(message) {
+  return desktopLayout.matches ? message.trimEnd().replace(/。+$|(?<!\.)\.$/u, '').replaceAll('。', '，') : message;
+}
+
+const actionIcons = {
+  copy: 'M8 8h12v12H8z M16 5V4H4v12h1',
+  download: 'M12 3v12m-5-5 5 5 5-5 M5 16v5h14v-5',
+  retry: 'M20 8a8 8 0 1 0 0 8 M20 3v5h-5',
+  close: 'm6 6 12 12M18 6 6 18',
+  latest: 'M12 3v13m-5-5 5 5 5-5M5 21h14',
+};
+
+function setActionIcon(control, icon, label) {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('aria-hidden', 'true');
+  const path = document.createElementNS(svg.namespaceURI, 'path');
+  path.setAttribute('d', actionIcons[icon]);
+  svg.append(path);
+  const fallback = document.createElement('span');
+  fallback.textContent = control.textContent || label;
+  control.replaceChildren(svg, fallback);
+  control.classList.add('shortcut-icon');
+  control.setAttribute('aria-label', label);
+  control.title = label;
+  return control;
+}
+
+for (const [id, icon, label] of [
+  ['assistant-latest', 'latest', '回到最新'], ['review-retry', 'retry', '重试审核'],
+  ['review-clear-files', 'close', '不使用这些附件'], ['compress-remove', 'close', '移除文件'],
+  ['compress-cancel', 'close', '取消压缩或估算'], ['compress-retry', 'retry', '重新连接'],
+  ['compress-download', 'download', '下载压缩文件'],
+]) setActionIcon($(id), icon, label);
+
+function createToast(anchor) {
+  anchor.classList.add('toast-anchor');
+  const region = document.createElement('div');
+  region.className = 'tool-toast-region';
+  region.setAttribute('role', 'status');
+  region.setAttribute('aria-atomic', 'true');
+  anchor.prepend(region);
+  return (message, error = false) => {
+    region.replaceChildren();
+    if (!message || !desktopLayout.matches || anchor.closest('[hidden]')) return;
+    const notice = document.createElement('div');
+    notice.className = 'tool-toast';
+    notice.dataset.error = String(error);
+    notice.textContent = noticeText(message);
+    notice.addEventListener('animationend', event => {
+      if (event.animationName === 'toast-fade') notice.remove();
+    });
+    region.append(notice);
+  };
+}
+
+const translateToast = createToast(form);
 
 function placeCopyButton() {
   const destination = desktopLayout.matches ? resultFooter : resultHeading;
@@ -50,6 +110,7 @@ let active = 'en';
 function report(state, message, error = false) {
   state.message = message;
   state.error = error;
+  if (state === states[active]) translateToast(message, error);
 }
 
 function render() {
@@ -69,6 +130,7 @@ function render() {
 }
 
 function select(tool) {
+  if (tool !== active) translateToast('');
   active = tool;
   $('tool-title').textContent = tools[tool].title;
   $('output-label').textContent = tools[tool].label;
@@ -83,7 +145,12 @@ const main = $('tool-main'), drawer = $('tool-drawer'), toggle = $('drawer-toggl
 const closeButton = $('drawer-close'), backdrop = $('drawer-backdrop');
 const mobile = matchMedia('(max-width: 760px)');
 const categories = [...document.querySelectorAll('[data-category]')];
-const review = initReview({ isLocal, onSelect: () => closeDrawer('review-title') });
+const desktopCategories = categories.filter(button => button.hasAttribute('data-desktop-only'));
+const review = initReview({ isLocal, onSelect: () => closeDrawer('review-title'),
+  toast: createToast($('review-form')), noticeText });
+const compress = initCompress($('compress-view'), createToast($('compress-form')), noticeText);
+const assistant = initAssistant(createToast($('assistant-form')), setActionIcon, noticeText);
+let activeCategory = 'review';
 let drawerOpen = false;
 function renderDrawer() {
   drawer.hidden = mobile.matches && !drawerOpen;
@@ -107,16 +174,36 @@ function closeDrawer(heading) {
   (heading ? $(heading) : toggle).focus();
 }
 function showCategory(category) {
-  const reviewing = category === 'review';
-  $('review-view').hidden = $('review-sidebar').hidden = !reviewing;
-  $('translation-view').hidden = $('translation-sidebar').hidden = reviewing;
+  if (!desktopLayout.matches && desktopCategories.some(button => button.dataset.category === category)) return;
+  if (activeCategory === 'compress' && category !== 'compress') compress.deactivate();
+  if (activeCategory === 'assistant' && category !== 'assistant') assistant.deactivate();
+  if (activeCategory === 'translate' && category !== 'translate') translateToast('');
+  activeCategory = category;
+  $('assistant-view').hidden = $('assistant-sidebar').hidden = category !== 'assistant';
+  $('review-view').hidden = $('review-sidebar').hidden = category !== 'review';
+  $('translation-view').hidden = $('translation-sidebar').hidden = category !== 'translate';
+  $('compress-view').hidden = $('compress-sidebar').hidden = category !== 'compress';
   for (const button of categories) {
     if (button.dataset.category === category) button.setAttribute('aria-current', 'true');
     else button.removeAttribute('aria-current');
   }
-  if (reviewing) review.activate();
+  if (category === 'review') review.activate();
+  if (category === 'compress') compress.activate();
+  if (category === 'assistant') assistant.activate();
 }
+function syncDesktopCategories() {
+  const desktopTool = desktopCategories.find(button => button.dataset.category === activeCategory);
+  if (!desktopLayout.matches && desktopTool) {
+    const restoreFocus = $(`${activeCategory}-view`).contains(document.activeElement) || drawer.contains(document.activeElement);
+    showCategory('review');
+    if (restoreFocus) $('review-title').focus();
+  }
+  for (const button of desktopCategories) button.hidden = !desktopLayout.matches;
+}
+desktopLayout.addEventListener('change', syncDesktopCategories);
+syncDesktopCategories();
 for (const button of categories) button.addEventListener('click', () => showCategory(button.dataset.category));
+$('compress-nav').addEventListener('click', () => $('compress-title').focus());
 for (const button of buttons) button.addEventListener('click', () => {
   showCategory('translate');
   select(button.dataset.tool);
@@ -160,7 +247,7 @@ source.addEventListener('keydown', event => {
   if (!event.repeat && !translate.disabled) form.requestSubmit(translate);
 });
 select(active);
-showCategory('review');
+showCategory(desktopLayout.matches ? 'assistant' : 'review');
 
 form.addEventListener('submit', async event => {
   event.preventDefault();
@@ -226,7 +313,7 @@ copy.addEventListener('click', async () => {
     setTimeout(() => {
       if (!stillCurrent()) return;
       state.copied = false;
-      if (state.message === '已复制译文') report(state, '翻译完成');
+      if (state.message === '已复制译文') state.message = '翻译完成';
       if (active === tool) render();
     }, 1400);
   } catch {

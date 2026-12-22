@@ -1,0 +1,16 @@
+name: Release container verification
+on:
+  pull_request:
+    branches: [release/anran-review]
+    types: [opened, synchronize, reopened, ready_for_review]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build --progress=plain -t anran-release-check .
+      - run: docker run --rm -e ANRAN_RELEASE_CONTAINER_TEST=1 anran-release-check node --test release-container.test.mjs

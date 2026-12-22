@@ -4,7 +4,7 @@ import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { createSiteAuth, LOCAL_SESSION_COOKIE, SESSION_SECONDS } from './site-auth.mjs';
+import { createCompressionSessions, createSiteAuth, LOCAL_SESSION_COOKIE, SESSION_SECONDS } from './site-auth.mjs';
 import { buildPages } from './build-pages.mjs';
 
 const site = { origin: 'https://toolbox.example', password: 'test-access-password-only', sessionSecret: 'standalone-test-session-secret-32+' };
@@ -34,6 +34,28 @@ test('HTTP exception is restricted to exact loopback with a separate cookie name
   assert.match(auth.setCookie(), new RegExp(`^${LOCAL_SESSION_COOKIE}=`));
   assert.doesNotMatch(auth.setCookie(), /; Secure/);
   assert.doesNotMatch(auth.clearCookie(), /; Secure/);
+});
+
+test('compression owners expire, are scoped to a verified site session, and cannot survive restart', () => {
+  let now = 1_750_000_000_000;
+  const clock = () => now;
+  const siteAuth = createSiteAuth(site, { now: clock });
+  const firstSession = siteAuth.verifiedSession(siteAuth.setCookie().split(';')[0]);
+  const nextSession = siteAuth.verifiedSession(siteAuth.setCookie().split(';')[0]);
+  const scope = `${siteAuth.host}\0${firstSession}`;
+  const otherScope = `${siteAuth.host}\0${nextSession}`;
+  const sessions = createCompressionSessions({ now: clock });
+  const setCookie = sessions.setCookie(scope, true);
+  assert.match(setCookie, /^__Host-anran_compress=.+; Path=\/; HttpOnly; SameSite=Strict; Secure$/);
+  const cookie = setCookie.split(';')[0];
+  const owner = sessions.owner(cookie, scope, true);
+  assert.match(owner, /^[A-Za-z0-9_-]{22}$/);
+  assert.notEqual(sessions.owner(sessions.setCookie(scope, true).split(';')[0], scope, true), owner);
+  assert.equal(siteAuth.hasSession(cookie), false);
+  assert.equal(sessions.owner(cookie, otherScope, true), null);
+  assert.equal(createCompressionSessions({ now: clock }).owner(cookie, scope, true), null);
+  now += SESSION_SECONDS * 1000;
+  assert.equal(sessions.owner(cookie, scope, true), null);
 });
 
 test('Pages builds only a static redirect to the verified destination', async t => {

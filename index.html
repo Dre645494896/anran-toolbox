@@ -9,6 +9,7 @@
   <link rel="icon" type="image/png" href="./anran-icon.png">
   <link rel="apple-touch-icon" href="./anran-icon.png">
   <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="./assistant.css" media="(width > 760px)">
   <script type="module" src="./app.mjs"></script>
 </head>
 <body>
@@ -19,12 +20,19 @@
   <div id="tool-drawer" class="tool-drawer" aria-label="工具菜单" tabindex="-1">
     <nav class="rail" aria-label="工具分类">
       <img class="brand-mark rail-brand" src="./anran-icon.png" width="40" height="40" alt="">
+      <button type="button" class="rail-button" data-category="assistant" data-desktop-only aria-label="AI 助手" title="AI 助手" aria-controls="assistant-view" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11.5a7 7 0 0 1-7 7H9l-4 2v-4a7 7 0 0 1-2-5 7 7 0 0 1 7-7h3a7 7 0 0 1 7 7Z"/><path d="M8 11.5h7m-7 3h4"/></svg></button>
       <button type="button" class="rail-button" data-category="review" aria-label="内容审核" title="内容审核" aria-current="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10zM13 3v7h7m-12 5 2.5 2.5L16 12"/></svg></button>
       <button type="button" class="rail-button" data-category="translate" aria-label="翻译" title="翻译"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h12M9 3v2m-4 4c2 4 5 6 9 8m-1-12C12 10 9 14 3 17m12 4 3-8 3 8m-5-2h4"/></svg></button>
+      <button type="button" class="rail-button" data-category="compress" data-desktop-only aria-label="文件压缩" title="文件压缩" aria-controls="compress-view" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4v5h5M19 20v-5h-5M5 9l5-5m9 11-5 5M14 4h5v5M5 15v5h5"/></svg></button>
     </nav>
     <aside class="sidebar" aria-label="工具选项">
       <div class="brand brand-desktop"><span>安然工具箱 <small>ANRAN TOOLBOX</small></span></div>
       <button type="button" class="icon-button drawer-close" id="drawer-close" aria-label="关闭工具菜单"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+      <div id="assistant-sidebar" class="tool-sidebar" hidden>
+        <button type="button" class="new-review" id="assistant-new"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>新建对话</button>
+        <h2 class="sidebar-label">历史对话</h2>
+        <ul id="assistant-sessions" class="review-sessions" aria-label="AI 助手历史对话"></ul>
+      </div>
       <div id="translation-sidebar" class="tool-sidebar" hidden>
         <h2 class="sidebar-label">翻译工具</h2>
         <nav aria-label="翻译工具">
@@ -37,11 +45,52 @@
         <button type="button" class="new-review" id="review-new" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>新建对话</button>
         <ul id="review-sessions" class="review-sessions" aria-label="历史对话"></ul>
       </div>
+      <div id="compress-sidebar" class="tool-sidebar" hidden>
+        <h2 class="sidebar-label">文件工具</h2>
+        <nav aria-label="文件工具">
+          <button type="button" id="compress-nav" aria-current="page"><span class="tool-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 4v5h5M19 20v-5h-5M5 9l5-5m9 11-5 5M14 4h5v5M5 15v5h5"/></svg></span>文件压缩</button>
+        </nav>
+      </div>
     </aside>
   </div>
   <div id="drawer-backdrop" class="drawer-backdrop" hidden></div>
   <main id="tool-main">
     <button id="site-logout" class="quiet-button site-logout" type="button">退出工具箱</button>
+    <small class="tool-credit">由 OpenAI GPT-6.2 提供技术支持</small>
+    <section id="assistant-view" class="workspace" aria-labelledby="assistant-title" hidden>
+      <header class="assistant-heading"><h1 id="assistant-title" tabindex="-1">AI 助手</h1></header>
+      <div id="assistant-empty">
+        <h2>今天想做什么？</h2>
+        <p>可以一起写文案、查资料，也可以描述你想生成的图片。</p>
+      </div>
+      <div class="assistant-transcript" id="assistant-transcript" hidden>
+        <div id="assistant-messages" role="region" tabindex="0" aria-label="对话记录">
+          <div id="assistant-thread"></div>
+        </div>
+        <button id="assistant-latest" class="quiet-button" type="button" hidden>↓ 回到最新</button>
+      </div>
+      <form id="assistant-form">
+        <label class="sr-only" for="assistant-text">消息</label>
+        <textarea id="assistant-text" placeholder="给 AI 助手发消息" rows="2"></textarea>
+        <div id="assistant-reference" hidden></div>
+        <div class="assistant-actions">
+          <input id="assistant-file" type="file" accept="image/png,image/jpeg,image/webp" hidden>
+          <button type="button" class="composer-icon" id="assistant-attach" aria-label="添加参考图" title="添加参考图"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 13 6.4-6.4a2.5 2.5 0 0 1 3.5 3.5l-7 7a4.5 4.5 0 0 1-6.4-6.4l8-8"/></svg></button>
+          <div id="assistant-model-picker">
+            <button type="button" id="assistant-model-toggle" aria-expanded="false" aria-controls="assistant-model-options">
+              <span id="assistant-model-label">选择模型</span>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 15 6-6 6 6"/></svg>
+            </button>
+            <div id="assistant-model-options" role="group" aria-label="对话模型" hidden>
+              <button type="button" id="assistant-model-current" aria-pressed="true"><span></span><span aria-hidden="true">✓</span></button>
+              <button type="button" disabled><span>gpt-6.3-Astra</span><small>暂未开放</small></button>
+            </div>
+          </div>
+          <button type="submit" class="primary-button" id="assistant-submit" disabled>发送</button>
+        </div>
+        <p id="assistant-status" role="status" aria-live="polite"></p>
+      </form>
+    </section>
     <div class="workspace" id="translation-view" hidden>
       <h1 id="tool-title">中英翻译</h1>
       <form id="form">
@@ -76,9 +125,11 @@
         <ul id="review-selected-files" class="review-selected-files" aria-label="待发送附件" hidden></ul>
         <div id="review-reupload" class="review-reupload" hidden><p id="review-reupload-text"></p><button type="button" id="review-clear-files" class="quiet-button">不使用这些附件</button></div>
         <p id="review-status" role="status" aria-live="polite"></p>
+        <progress id="review-upload-progress" aria-label="视频附件上传进度" max="100" hidden></progress>
         <div class="review-actions">
           <input type="file" id="review-files" hidden multiple accept=".docx,.xlsx,.pptx,.pdf,.png,.jpg,.jpeg,.webp">
           <button type="button" id="review-attach" class="composer-icon" aria-label="添加附件" title="添加附件"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 13 6.4-6.4a2.5 2.5 0 0 1 3.5 3.5L9.7 18.3a4 4 0 0 1-5.7-5.7l8.5-8.5"/></svg></button>
+          <span id="review-video-hint" hidden>可选择或拖入一个 MP4 / MOV，最大 500 MiB、10 分钟</span>
           <span id="review-count" class="review-count">0 / 4,000</span>
           <button type="button" id="review-retry" class="quiet-button" hidden>重试</button>
           <button type="submit" id="review-submit" class="composer-icon composer-send" aria-label="发送审核" title="发送审核" disabled>
@@ -88,6 +139,79 @@
         </div>
       </form>
       </div>
+    </section>
+    <section id="compress-view" class="workspace compress-workspace" aria-labelledby="compress-title" hidden>
+      <header class="compress-heading">
+        <h1 id="compress-title" tabindex="-1">文件压缩</h1>
+      </header>
+      <form id="compress-form" class="compress-card">
+        <div id="compress-drop" class="compress-drop">
+          <input id="compress-file" type="file" hidden>
+          <p class="compress-drop-label">将文件拖到这里</p>
+          <button type="button" id="compress-pick" class="quiet-button" disabled>选择文件</button>
+        </div>
+        <div id="compress-selection" class="compress-selection" hidden>
+          <div>
+            <strong id="compress-filename"></strong>
+            <span id="compress-filesize" class="compress-hint"></span>
+          </div>
+          <button type="button" id="compress-remove" class="quiet-button">移除文件</button>
+        </div>
+        <fieldset id="compress-modes" class="compress-modes" aria-label="压缩设置" disabled>
+          <div class="compress-mode-options">
+            <div class="compress-option">
+              <label for="compress-quality">压缩画质</label>
+              <select id="compress-quality">
+                <option value="preserve">高画质</option>
+                <option value="standard">标准</option>
+                <option value="extreme">极限</option>
+                <option value="smaller" hidden disabled>更小体积</option>
+              </select>
+            </div>
+            <div class="compress-option">
+              <label for="compress-target-mode">目标大小</label>
+              <select id="compress-target-mode">
+                <option value="">不限大小</option>
+                <option value="target" disabled>自定义大小</option>
+              </select>
+            </div>
+          </div>
+          <div id="compress-target-fields" class="compress-target" hidden>
+            <label for="compress-target-size">目标文件大小</label>
+            <div class="compress-target-inputs">
+              <input id="compress-target-size" type="number" min="0" step="any" inputmode="decimal" placeholder="例如 500" aria-describedby="compress-target-note">
+              <select id="compress-target-unit" aria-label="目标大小单位">
+                <option value="1024">KiB</option>
+                <option value="1048576">MiB</option>
+              </select>
+            </div>
+            <p id="compress-target-note" class="compress-hint">目标须大于零。过低的目标可能无法达到。</p>
+          </div>
+        </fieldset>
+        <div class="compress-actions">
+          <button id="compress-submit" type="submit" class="primary-button" disabled>开始压缩</button>
+          <button id="compress-estimate" type="button" class="quiet-button" disabled>估算大小</button>
+          <button id="compress-cancel" type="button" class="quiet-button" hidden>取消</button>
+          <button id="compress-retry" type="button" class="quiet-button" hidden>重新连接</button>
+        </div>
+        <div id="compress-upload" class="compress-upload" hidden>
+          <progress id="compress-progress" aria-label="文件上传进度" max="100"></progress>
+          <span id="compress-percent" aria-hidden="true"></span>
+        </div>
+        <p id="compress-status" class="compress-status" role="status"></p>
+        <div id="compress-preview" class="compress-preview" role="status" hidden>
+          <strong id="compress-preview-size"></strong>
+          <p id="compress-preview-note" class="compress-hint"></p>
+        </div>
+        <div id="compress-result" class="compress-result" hidden>
+          <dl aria-label="压缩结果">
+            <div><dt>压缩前</dt><dd id="compress-before"></dd></div>
+            <div><dt>压缩后</dt><dd id="compress-after"></dd></div>
+            <div><dt id="compress-difference-label">体积减少</dt><dd id="compress-savings"></dd></div>
+          </dl>
+          <a id="compress-download" class="compress-download quiet-button" hidden>下载压缩文件</a>
+        </div>
+      </form>
     </section>
   </main>
 </body>
