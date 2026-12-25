@@ -1,6 +1,13 @@
-name: Publish Anran Toolbox Pages redirect
+name: 发布工具箱跳转页与价格数据
 on:
   workflow_dispatch:
+    inputs:
+      refresh_prices:
+        description: 从商城同步最新价格
+        type: boolean
+        default: true
+  schedule:
+    - cron: '15 23 * * *' # 07:15 Beijing time
 permissions:
   contents: read
   pages: write
@@ -11,11 +18,17 @@ concurrency:
 jobs:
   publish:
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     environment:
       name: github-pages
       url: ${{ steps.publish.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -25,6 +38,33 @@ jobs:
       - run: node build-pages.mjs
         env:
           ANRAN_SITE_ORIGIN: ${{ vars.ANRAN_SITE_ORIGIN }}
+      - uses: actions/checkout@v4
+        with:
+          ref: release/anran-review
+          path: price-release
+          persist-credentials: false
+      - name: 准备公开价格快照
+        env:
+          PRICE_SOURCE: https://dre645494896.github.io/anran-toolbox/price-snapshot.json
+          REFRESH_PRICES: ${{ github.event_name == 'schedule' || inputs.refresh_prices }}
+        run: |
+          status=$(curl --silent --show-error --retry 2 --max-time 15 --output /dev/null --write-out '%{http_code}' "$PRICE_SOURCE")
+          case "$status" in
+            200) export PRODUCT_PRICE_SNAPSHOT_URL="$PRICE_SOURCE" ;;
+            404) ;;
+            *) echo "无法读取上一份快照（HTTP $status），保留上次发布。"; exit 1 ;;
+          esac
+
+          if [ "$REFRESH_PRICES" = "true" ]; then
+            node price-release/price-sync/refresh.mjs dist/pages-redirect/price-snapshot.json
+          elif [ "$status" = 200 ]; then
+            node --input-type=module <<'JS'
+          import { writeFile } from 'node:fs/promises';
+          import { fetchPriceSnapshot } from './price-release/product-prices.mjs';
+          const snapshot = await fetchPriceSnapshot(process.env.PRICE_SOURCE);
+          await writeFile('dist/pages-redirect/price-snapshot.json', JSON.stringify(snapshot));
+          JS
+          fi
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist/pages-redirect
