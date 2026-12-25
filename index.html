@@ -24,6 +24,7 @@
       <button type="button" class="rail-button" data-category="review" aria-label="内容审核" title="内容审核" aria-current="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10zM13 3v7h7m-12 5 2.5 2.5L16 12"/></svg></button>
       <button type="button" class="rail-button" data-category="translate" aria-label="翻译" title="翻译"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h12M9 3v2m-4 4c2 4 5 6 9 8m-1-12C12 10 9 14 3 17m12 4 3-8 3 8m-5-2h4"/></svg></button>
       <button type="button" class="rail-button" data-category="compress" data-desktop-only aria-label="文件压缩" title="文件压缩" aria-controls="compress-view" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4v5h5M19 20v-5h-5M5 9l5-5m9 11-5 5M14 4h5v5M5 15v5h5"/></svg></button>
+      <button type="button" class="rail-button" data-category="recommend" data-desktop-only aria-label="推荐直达" title="推荐直达" aria-controls="recommend-view" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l2.7 5.4 5.9.9-4.3 4.2 1 5.9-5.3-2.8-5.3 2.8 1-5.9-4.3-4.2 5.9-.9z"/></svg></button>
     </nav>
     <aside class="sidebar" aria-label="工具选项">
       <div class="brand brand-desktop"><span>安然工具箱 <small>ANRAN TOOLBOX</small></span></div>
@@ -51,12 +52,22 @@
           <button type="button" id="compress-nav" aria-current="page"><span class="tool-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 4v5h5M19 20v-5h-5M5 9l5-5m9 11-5 5M14 4h5v5M5 15v5h5"/></svg></span>文件压缩</button>
         </nav>
       </div>
+      <div id="recommend-sidebar" class="tool-sidebar" hidden>
+        <h2 class="sidebar-label">推荐直达</h2>
+        <nav id="recommend-nav" aria-label="推荐分类"></nav>
+      </div>
     </aside>
   </div>
+  <div id="rail-tooltip" aria-hidden="true" hidden></div>
   <div id="drawer-backdrop" class="drawer-backdrop" hidden></div>
   <main id="tool-main">
     <button id="site-logout" class="quiet-button site-logout" type="button">退出工具箱</button>
     <small class="tool-credit">由 OpenAI GPT-6.2 提供技术支持</small>
+    <section id="recommend-view" class="workspace" aria-labelledby="recommend-title" hidden>
+      <header class="recommend-heading"><h1 id="recommend-title">推荐直达</h1></header>
+      <div id="recommend-content"></div>
+      <p class="recommend-credit">目录来源 <a href="https://webstack.cc/cn/index.html" target="_blank" rel="noopener noreferrer">WebStack</a></p>
+    </section>
     <section id="assistant-view" class="workspace" aria-labelledby="assistant-title" hidden>
       <header class="assistant-heading"><h1 id="assistant-title" tabindex="-1">AI 助手</h1></header>
       <div id="assistant-empty">
