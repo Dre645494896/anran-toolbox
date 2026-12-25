@@ -2,6 +2,7 @@ import { readSse } from './sse.mjs';
 import { initReview } from './review-ui.mjs';
 import { initCompress } from './compress-ui.mjs';
 import { initAssistant } from './assistant-ui.mjs';
+import { initRecommendations } from './recommend-ui.mjs';
 
 const $ = id => document.getElementById(id);
 window.addEventListener('pageshow', event => {
@@ -64,7 +65,6 @@ for (const [id, icon, label] of [
 ]) setActionIcon($(id), icon, label);
 
 function createToast(anchor) {
-  anchor.classList.add('toast-anchor');
   const region = document.createElement('div');
   region.className = 'tool-toast-region';
   region.setAttribute('role', 'status');
@@ -146,10 +146,61 @@ const closeButton = $('drawer-close'), backdrop = $('drawer-backdrop');
 const mobile = matchMedia('(max-width: 760px)');
 const categories = [...document.querySelectorAll('[data-category]')];
 const desktopCategories = categories.filter(button => button.hasAttribute('data-desktop-only'));
+const railTooltip = $('rail-tooltip');
+let tooltipTimer;
+function hideRailTooltip() {
+  clearTimeout(tooltipTimer);
+  railTooltip.hidden = true;
+}
+function moveRailTooltip(x, y) {
+  const left = Math.min(x + 14, innerWidth - railTooltip.offsetWidth - 8);
+  const top = Math.min(y + 13, innerHeight - railTooltip.offsetHeight - 8);
+  railTooltip.style.left = `${left}px`;
+  railTooltip.style.top = `${top}px`;
+}
+for (const button of categories) {
+  let pointer;
+  const syncTitle = () => {
+    if (desktopLayout.matches) button.removeAttribute('title');
+    else button.title = button.getAttribute('aria-label');
+    hideRailTooltip();
+  };
+  desktopLayout.addEventListener('change', syncTitle);
+  syncTitle();
+  const scheduleTooltip = () => {
+    hideRailTooltip();
+    if (!desktopLayout.matches) return;
+    tooltipTimer = setTimeout(() => {
+      railTooltip.textContent = button.getAttribute('aria-label');
+      railTooltip.hidden = false;
+      moveRailTooltip(...pointer);
+    }, 500);
+  };
+  button.addEventListener('pointerenter', event => {
+    if (event.pointerType === 'touch') return;
+    pointer = [event.clientX, event.clientY];
+    scheduleTooltip();
+  });
+  button.addEventListener('pointermove', event => {
+    pointer = [event.clientX, event.clientY];
+    if (!railTooltip.hidden) moveRailTooltip(...pointer);
+  });
+  button.addEventListener('focus', () => {
+    if (!button.matches(':focus-visible')) return;
+    const bounds = button.getBoundingClientRect();
+    pointer = [bounds.right, bounds.top];
+    scheduleTooltip();
+  });
+  for (const event of ['pointerleave', 'pointercancel', 'blur', 'click']) button.addEventListener(event, hideRailTooltip);
+}
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape') hideRailTooltip();
+});
 const review = initReview({ isLocal, onSelect: () => closeDrawer('review-title'),
   toast: createToast($('review-form')), noticeText });
 const compress = initCompress($('compress-view'), createToast($('compress-form')), noticeText);
 const assistant = initAssistant(createToast($('assistant-form')), setActionIcon, noticeText);
+let recommendationsReady = false;
 let activeCategory = 'review';
 let drawerOpen = false;
 function renderDrawer() {
@@ -183,6 +234,7 @@ function showCategory(category) {
   $('review-view').hidden = $('review-sidebar').hidden = category !== 'review';
   $('translation-view').hidden = $('translation-sidebar').hidden = category !== 'translate';
   $('compress-view').hidden = $('compress-sidebar').hidden = category !== 'compress';
+  $('recommend-view').hidden = $('recommend-sidebar').hidden = category !== 'recommend';
   for (const button of categories) {
     if (button.dataset.category === category) button.setAttribute('aria-current', 'true');
     else button.removeAttribute('aria-current');
@@ -190,6 +242,10 @@ function showCategory(category) {
   if (category === 'review') review.activate();
   if (category === 'compress') compress.activate();
   if (category === 'assistant') assistant.activate();
+  if (category === 'recommend' && !recommendationsReady) {
+    initRecommendations($('recommend-nav'), $('recommend-content'));
+    recommendationsReady = true;
+  }
 }
 function syncDesktopCategories() {
   const desktopTool = desktopCategories.find(button => button.dataset.category === activeCategory);
@@ -247,7 +303,11 @@ source.addEventListener('keydown', event => {
   if (!event.repeat && !translate.disabled) form.requestSubmit(translate);
 });
 select(active);
-showCategory(desktopLayout.matches ? 'assistant' : 'review');
+const recommendationLink = /^#recommend(?:-section-\d+)?$/.test(location.hash);
+showCategory(desktopLayout.matches ? (recommendationLink ? 'recommend' : 'assistant') : 'review');
+if (recommendationLink && desktopLayout.matches) {
+  $(location.hash.slice(1))?.scrollIntoView();
+}
 
 form.addEventListener('submit', async event => {
   event.preventDefault();
