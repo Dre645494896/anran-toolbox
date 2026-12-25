@@ -440,8 +440,10 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
     muzeWebSearch: env.ASSISTANT_MUZE_WEB_SEARCH === '1',
     imageKey: env.ASSISTANT_IMAGE_MUZE_API_KEY?.trim(), imageModel: env.ASSISTANT_IMAGE_MODEL?.trim(),
   };
-  const productPriceSnapshotUrl = env.PRODUCT_PRICE_SNAPSHOT_URL?.trim() || (siteOrigin === 'https://anrantoolbox.cn'
-    ? 'https://dre645494896.github.io/anran-toolbox/price-snapshot.json' : undefined);
+  const isOfficialSite = [site?.origin, site?.alternateOrigin].includes('https://anrantoolbox.cn');
+  const productPriceSnapshotUrl = env.PRODUCT_PRICE_SNAPSHOT_URL?.trim() || (isOfficialSite
+    ? () => new URL(`https://dre645494896.github.io/anran-toolbox/price-snapshot.json?minute=${Math.floor(Date.now() / 60_000)}`)
+    : undefined);
   try { server = createApp({ key, model, site, review, assistant, productPriceSnapshotUrl, production, local, onTranslationTiming }); }
   catch (error) { console.error(error.message); process.exit(1); }
   const isCloud = site?.origin.startsWith('https:');
