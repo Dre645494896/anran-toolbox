@@ -17,6 +17,14 @@ Render 免费实例可能空闲休眠，访问密码页会发起唤醒。成功�
 3. **On Commit** 生效后，合并会触发 Render 自动构建并部署。在 [正式服务部署列表](https://dashboard.render.com/web/srv-dc6o69dg1s2s73d7rl2g/deploys) 核对部署记录的 **Source** 与合并提交 SHA 一致，并等待状态变为 **Live**。
 4. 检查 [正式站](https://anrantoolbox.cn/) 上的具体改动，并确认 [健康接口](https://anrantoolbox.cn/api/health) 返回 HTTP 200 和 `{"message":"ok"}`。
 
+## 安然纳米产品价格表
+
+价格表在 `/product-prices/` 免登录访问，桌面入口位于「推荐直达」首位。正式站从现有 GitHub Pages 读取公开价格 JSON，日常更新无需触发 Render 部署。GitHub Pages 同时保留原来的工具箱跳转页。
+
+默认分支的 Pages 工作流每天北京时间 07:15 同步商城。同步和校验都通过后才发布，失败时 Pages 保留上次成功版本。GitHub 调度可能延迟，并会暂停闲置满 60 天的公开仓库计划。正式站在数据源暂时不可用时优先返回进程内最近一次成功快照，新进程使用随镜像发布的快照。
+
+首次发布后验证价格页、首页密码及线上核验时间。价格快照可用 `node price-sync/refresh.mjs /tmp/price-snapshot.json` 在临时目录生成。需要 Node.js 22、Python 3.11 和到商城的 HTTPS 访问。
+
 ## Render 文件压缩与视频审核
 
 正式服务使用仓库根目录的 `Dockerfile`。首次切换时，在[正式服务设置](https://dashboard.render.com/web/srv-dc6o69dg1s2s73d7rl2g/settings)打开 **Build → Source → Edit**，保留原仓库与 `release/anran-review` 分支，将 **Runtime** 选为 **Docker**。Dockerfile Path 使用 `./Dockerfile`，Docker Context 使用仓库根目录，Docker Command 留空。保留现有实例规格、正式域名、环境变量和私有审核标准文件。保存发布后，在部署列表确认来源提交与 Live 状态。`render.yaml` 是 `anran-toolbox` 的 Blueprint 模板，正式服务 `anran-toolbox-review` 使用上面的服务设置。

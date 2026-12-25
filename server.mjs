@@ -8,6 +8,7 @@ import { readSse } from './sse.mjs';
 import { readReviewStandards } from './review-standards.mjs';
 import { createCompressionSessions, createSiteAuth, parseSiteOrigin, sameOriginWrite } from './site-auth.mjs';
 import { createModelWarmup } from './model-warmup.mjs';
+import { createProductPricePage } from './product-prices.mjs';
 
 const ENDPOINT = 'https://api.muzeai.top/v1/chat/completions';
 const MAX_CHARS = 20_000;
@@ -83,7 +84,7 @@ async function readBody(req, { limit = MAX_BODY, parse = JSON.parse, deadline = 
 
 const digest = value => createHash('sha256').update(value).digest();
 
-export function createApp({ key, model = 'gpt-6-luna', site, cloud, review, assistant, fetchUpstream = fetch, firstTimeout = 60_000, idleTimeout = 45_000, onTranslationTiming, production = false, local = false } = {}) {
+export function createApp({ key, model = 'gpt-6-luna', site, cloud, review, assistant, productPriceSnapshotUrl, fetchUpstream = fetch, firstTimeout = 60_000, idleTimeout = 45_000, onTranslationTiming, production = false, local = false } = {}) {
   if (production && !site) throw new Error('生产环境必须配置站点访问保护。');
   if (local && (production || site || cloud)) throw new Error('本机免登录模式不能与受保护模式同时启用。');
   if (site && cloud) throw new Error('站点访问保护不能和旧版云端测试模式同时使用。');
@@ -98,6 +99,7 @@ export function createApp({ key, model = 'gpt-6-luna', site, cloud, review, assi
   const warm = auth && key ? createModelWarmup({ key, model, fetchUpstream }) : null;
   const compressionSessions = auth || local ? createCompressionSessions() : null;
   const translationLimited = Boolean(cloud || auth || local);
+  const productPricePage = createProductPricePage(productPriceSnapshotUrl);
   let reviewHandler, compressHandler, assistantHandler;
   let remaining = 20, refilledAt = Date.now(), inFlight = 0, localTranslationReads = 0;
   let loginAttempts = 0, loginWindow = Date.now();
@@ -134,6 +136,7 @@ export function createApp({ key, model = 'gpt-6-luna', site, cloud, review, assi
       }
       if (req.headers.host !== requestAuth.host) return json(res, 403, '请使用工具箱的正式网址。');
       if (!isRead && !requestAuth.sameOriginWrite(req)) return json(res, 403, '请从安然工具箱网页提交。');
+      if (isRead && await productPricePage(req, res, asset)) return;
       if (isRead && loginAssets.has(req.url)) {
         const [file, type] = loginAssets.get(req.url);
         try { return asset(res, req.method, readFileSync(new URL(file, import.meta.url)), type); }
@@ -192,6 +195,7 @@ export function createApp({ key, model = 'gpt-6-luna', site, cloud, review, assi
       compressionScope = `${requestAuth.host}\0${authenticated}`;
       if (isPage && req.method === 'GET' && inFlight === 0) warm?.start();
     } else if (!cloud && req.headers.host !== host) return json(res, 403, '请通过启动窗口显示的本地地址打开网页。');
+    if (!requestAuth && !cloud && isRead && await productPricePage(req, res, asset)) return;
     let owner = null;
     if (compressionScope && (isPage || COMPRESSION_ROUTES.has(req.url))) {
       owner = compressionSessions.owner(req.headers.cookie, compressionScope, compressionSecure);
@@ -436,7 +440,9 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
     muzeWebSearch: env.ASSISTANT_MUZE_WEB_SEARCH === '1',
     imageKey: env.ASSISTANT_IMAGE_MUZE_API_KEY?.trim(), imageModel: env.ASSISTANT_IMAGE_MODEL?.trim(),
   };
-  try { server = createApp({ key, model, site, review, assistant, production, local, onTranslationTiming }); }
+  const productPriceSnapshotUrl = env.PRODUCT_PRICE_SNAPSHOT_URL?.trim() || (siteOrigin === 'https://anrantoolbox.cn'
+    ? 'https://dre645494896.github.io/anran-toolbox/price-snapshot.json' : undefined);
+  try { server = createApp({ key, model, site, review, assistant, productPriceSnapshotUrl, production, local, onTranslationTiming }); }
   catch (error) { console.error(error.message); process.exit(1); }
   const isCloud = site?.origin.startsWith('https:');
   if (site && !isCloud && site.origin !== loopbackOrigin) {

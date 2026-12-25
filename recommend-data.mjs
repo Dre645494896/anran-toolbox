@@ -4,6 +4,7 @@ export const logoColumns = 16;
 
 export const recommendations = {
   "常用推荐": [
+    ["安然纳米产品价格表","查询安然纳米产品的售价、规格及供货状态。","/product-prices/",null],
     ["Dribbble","全球UI设计师作品分享平台。","https://dribbble.com/",0],
     ["Behance","Adobe旗下的设计师交流平台，来自世界各地的设计师在这里分享自己的作品。","https://behance.net/",1],
     ["UI中国","图形交互与界面设计交流、作品展示、学习平台。","http://www.ui.cn/",2],

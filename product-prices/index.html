@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#f5f5f4">
+  <title>安然纳米 · 产品价格表</title>
+  <link rel="icon" href="images/brand-display.webp">
+  <link rel="stylesheet" href="styles.css">
+  <script src="price-data.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <div class="poster">
+    <header class="hero">
+      <img class="brand" src="images/brand-display.webp" alt="安然七彩生活" width="780" height="180">
+      <div class="hero-title">
+        <p class="hero-brand">安然纳米</p>
+        <div class="hero-line">
+          <span class="english-title" aria-hidden="true">PRICE<br>LIST</span>
+          <h1>产品价格表</h1>
+        </div>
+      </div>
+      <div class="toolbar">
+        <form class="search" role="search">
+          <label class="sr-only" for="query">搜索商品、规格或品类</label>
+          <input id="query" type="search" placeholder="搜索商品、规格或品类" autocomplete="off">
+          <button id="clear" type="button" hidden>清除</button>
+        </form>
+      </div>
+      <nav id="filters" aria-label="按品类筛选"></nav>
+      <p class="pricing-note">包装、促销等变动可能影响价格，本表内容仅供参考。<br>实际售价以安然商城标价为准。</p>
+      <p id="checked-at" class="updated"></p>
+      <a class="mall" href="https://www.anranego.com/#/home" target="_blank" rel="noopener">
+        <img class="shop-qr" src="images/shop-qr.webp" alt="" width="215" height="219">
+        <span>扫码或轻触进入<br>「安然商城」</span>
+      </a>
+    </header>
+    <main>
+      <div id="result" class="sr-only" role="status" aria-live="polite"></div>
+      <div id="products"></div>
+      <p id="empty" hidden>没有找到相关商品。试试缩短关键词，或切换到全部品类。</p>
+      <noscript>请开启 JavaScript 查看商品价格表。</noscript>
+    </main>
+    <footer class="shop-footer">
+      <a class="mall" href="https://www.anranego.com/#/home" target="_blank" rel="noopener">
+        <img class="shop-qr" src="images/shop-qr.webp" alt="" width="215" height="219">
+        <span>扫码或轻触进入<br>「安然商城」</span>
+      </a>
+    </footer>
+  </div>
+</body>
+</html>
