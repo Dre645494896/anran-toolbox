@@ -72,6 +72,39 @@ test('assistant uses the shared site login and keeps its capability probe privat
   });
 });
 
+test('the public product-price page exposes only its own assets without a site session', async t => {
+  const site = { origin: 'https://toolbox.example', password: 'product-price-test-password', sessionSecret: 'product-price-test-signing-secret-12345' };
+  const base = await serve(t, { local: false, site });
+  // Use http.request so the test can send the exact virtual Host and raw request path.
+  const getPath = (path, host = new URL(site.origin).host) => new Promise((resolve, reject) => {
+    get(base, { path, headers: { Host: host } }, async response => {
+      const chunks = [];
+      for await (const chunk of response) chunks.push(chunk);
+      resolve({ status: response.statusCode, headers: response.headers, body: Buffer.concat(chunks) });
+    }).once('error', reject);
+  });
+  assert.equal((await getPath('/product-prices')).headers.location, '/product-prices/');
+  const page = await getPath('/product-prices/?from=recommend');
+  assert.equal(page.status, 200);
+  assert.match(page.body.toString(), /安然纳米 · 产品价格表/);
+  assert.equal(page.headers['set-cookie'], undefined);
+  for (const [file, type] of [
+    ['price-data.js', /^text\/javascript/],
+    ['images/category-0.png', /^image\/png/],
+    ['fonts/source-han-sans-sc.woff2', /^font\/woff2/],
+  ]) {
+    const asset = await getPath('/product-prices/' + file);
+    assert.equal(asset.status, 200);
+    assert.match(asset.headers['content-type'], type);
+  }
+  assert.match((await getPath('/')).body.toString(), /type="password"/);
+  assert.equal((await getPath('/recommend-data.mjs')).status, 401);
+  assert.equal((await getPath('/api/assistant')).status, 401);
+  assert.equal((await getPath('/product-prices/%2e%2e/server.mjs')).status, 404);
+  assert.equal((await getPath('/price-sync/poster-products.json')).status, 404);
+  assert.equal((await getPath('/product-prices/', 'example.invalid')).status, 403);
+});
+
 test('local app enables staged multipart review and keeps translation rate limits', async t => {
   let translationCalls = 0;
   const base = await serve(t, {

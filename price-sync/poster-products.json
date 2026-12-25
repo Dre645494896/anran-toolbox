@@ -1,0 +1,1138 @@
+[
+  {
+    "id": 1,
+    "category": 0,
+    "name": "纳宜热疗养生房（店铺版）",
+    "spec": "2045mm*1206mm*2048mm",
+    "posterPrice": 31980.0,
+    "posterY": 1687
+  },
+  {
+    "id": 2,
+    "category": 0,
+    "name": "家庭尊享版热疗养生房",
+    "spec": "2045mm*1206mm*2048mm",
+    "posterPrice": 31980.0,
+    "posterY": 1778
+  },
+  {
+    "id": 3,
+    "category": 0,
+    "name": "纳神多功能水机套装",
+    "spec": "",
+    "posterPrice": 13000.0,
+    "posterY": 1862
+  },
+  {
+    "id": 4,
+    "category": 0,
+    "name": "纳神多功能净水机",
+    "spec": "",
+    "posterPrice": 5000.0,
+    "posterY": 1946
+  },
+  {
+    "id": 5,
+    "category": 1,
+    "name": "负氧离子多效乳胶漆经济家装",
+    "spec": "5桶",
+    "posterPrice": 5743.0,
+    "posterY": 2922
+  },
+  {
+    "id": 6,
+    "category": 1,
+    "name": "纳米负氧离子多效乳胶漆",
+    "spec": "5L/桶",
+    "posterPrice": 1380.0,
+    "posterY": 3017
+  },
+  {
+    "id": 7,
+    "category": 2,
+    "name": "参氧美肤男内裤（蓝色）",
+    "spec": "L/XL/XXL/XXXL/XXXXL",
+    "posterPrice": 238.0,
+    "posterY": 4012
+  },
+  {
+    "id": 8,
+    "category": 2,
+    "name": "参氧美肤女内裤（肤色）",
+    "spec": "M/L/XL/XXL/XXXL",
+    "posterPrice": 238.0,
+    "posterY": 4093
+  },
+  {
+    "id": 9,
+    "category": 2,
+    "name": "参氧美肤男套装（蓝色）",
+    "spec": "L/XL/XXL/XXXL",
+    "posterPrice": 1088.0,
+    "posterY": 4178
+  },
+  {
+    "id": 10,
+    "category": 2,
+    "name": "参氧美肤女套装（肤色）",
+    "spec": "M/L/XL/XXL",
+    "posterPrice": 1088.0,
+    "posterY": 4260
+  },
+  {
+    "id": 11,
+    "category": 2,
+    "name": "纳米火山绒发热内衣（男款）",
+    "spec": "L/XL/XXL/XXXL",
+    "posterPrice": 960.0,
+    "posterY": 4347
+  },
+  {
+    "id": 12,
+    "category": 2,
+    "name": "纳米火山绒发热内衣（女款）",
+    "spec": "M/L/XL/XXL",
+    "posterPrice": 960.0,
+    "posterY": 4428
+  },
+  {
+    "id": 13,
+    "category": 2,
+    "name": "冰氧抗菌男POLO衫（浅蓝色）",
+    "spec": "L/XL/XXXL",
+    "posterPrice": 588.0,
+    "posterY": 4514
+  },
+  {
+    "id": 14,
+    "category": 2,
+    "name": "冰氧抗菌女POLO衫（浅蓝色）",
+    "spec": "M/L/XL/XXL",
+    "posterPrice": 588.0,
+    "posterY": 4596
+  },
+  {
+    "id": 15,
+    "category": 2,
+    "name": "纳米能量护腕",
+    "spec": "M/L",
+    "posterPrice": 90.0,
+    "posterY": 4680
+  },
+  {
+    "id": 16,
+    "category": 2,
+    "name": "安然纳宜皇后调整型加长塑裤",
+    "spec": "58、64、86",
+    "posterPrice": 1960.0,
+    "posterY": 4764
+  },
+  {
+    "id": 17,
+    "category": 2,
+    "name": "安然纳宜纳米精灵T恤衫",
+    "spec": "XXXL",
+    "posterPrice": 580.0,
+    "posterY": 4848
+  },
+  {
+    "id": 18,
+    "category": 2,
+    "name": "纳米舒柔形体服（2024版）",
+    "spec": "XXXL",
+    "posterPrice": 760.0,
+    "posterY": 4930
+  },
+  {
+    "id": 19,
+    "category": 2,
+    "name": "安然纳宜皇后调整型腰夹",
+    "spec": "58、64、70",
+    "posterPrice": 1800.0,
+    "posterY": 5016
+  },
+  {
+    "id": 20,
+    "category": 2,
+    "name": "安然纳宜皇后调整型二合一长文胸",
+    "spec": "32/70A-38/85E",
+    "posterPrice": 2355.0,
+    "posterY": 5097
+  },
+  {
+    "id": 21,
+    "category": 2,
+    "name": "安然纳宜纳米健康女套装（肤色）",
+    "spec": "M/L/XL/XXL",
+    "posterPrice": 860.0,
+    "posterY": 5182
+  },
+  {
+    "id": 22,
+    "category": 2,
+    "name": "冰氧抗菌男POLO衫",
+    "spec": "L/XL/XXL/XXXL",
+    "posterPrice": 588.0,
+    "posterY": 5265
+  },
+  {
+    "id": 23,
+    "category": 2,
+    "name": "安然纳宜女T恤衫",
+    "spec": "S/M/XXL/XXXL",
+    "posterPrice": 580.0,
+    "posterY": 5350
+  },
+  {
+    "id": 24,
+    "category": 2,
+    "name": "安然纳宜纳米健康男平角内裤（肤色）",
+    "spec": "",
+    "posterPrice": 198.0,
+    "posterY": 5432
+  },
+  {
+    "id": 25,
+    "category": 2,
+    "name": "安然纳宜男T恤衫",
+    "spec": "S/M/L/XL/XXL/XXXL",
+    "posterPrice": 580.0,
+    "posterY": 5518
+  },
+  {
+    "id": 26,
+    "category": 2,
+    "name": "安然纳宜皇后调整型长塑裤",
+    "spec": "58、64",
+    "posterPrice": 1800.0,
+    "posterY": 5602
+  },
+  {
+    "id": 27,
+    "category": 2,
+    "name": "安然纳宜舒美文胸",
+    "spec": "罩杯B-E32/70-40/90",
+    "posterPrice": 830.0,
+    "posterY": 5686
+  },
+  {
+    "id": 28,
+    "category": 2,
+    "name": "安然纳宜男短裤",
+    "spec": "M/L",
+    "posterPrice": 170.0,
+    "posterY": 5768
+  },
+  {
+    "id": 29,
+    "category": 2,
+    "name": "纳米健康打底衫（吊带款）",
+    "spec": "M/L/XL/XXL",
+    "posterPrice": 199.0,
+    "posterY": 5852
+  },
+  {
+    "id": 30,
+    "category": 2,
+    "name": "冰氧抗菌女POLO衫",
+    "spec": "L/XL/XXL",
+    "posterPrice": 588.0,
+    "posterY": 5938
+  },
+  {
+    "id": 31,
+    "category": 2,
+    "name": "安然纳宜纳米健康男套装（蓝色）",
+    "spec": "L/XL/XXL",
+    "posterPrice": 860.0,
+    "posterY": 6021
+  },
+  {
+    "id": 32,
+    "category": 2,
+    "name": "安然纳宜纳米健康女套装（黑色）",
+    "spec": "M/L/XL/XXL",
+    "posterPrice": 860.0,
+    "posterY": 6105
+  },
+  {
+    "id": 33,
+    "category": 2,
+    "name": "安然纳宜休闲美体内衣（黄色）",
+    "spec": "32/70、38/85",
+    "posterPrice": 1890.0,
+    "posterY": 6188
+  },
+  {
+    "id": 34,
+    "category": 2,
+    "name": "纳米健康女内裤（黑色）",
+    "spec": "L",
+    "posterPrice": 198.0,
+    "posterY": 6274
+  },
+  {
+    "id": 35,
+    "category": 2,
+    "name": "安然纳宜纳米塑身连体内衣（肤色）",
+    "spec": "64-98",
+    "posterPrice": 2880.0,
+    "posterY": 6356
+  },
+  {
+    "id": 36,
+    "category": 2,
+    "name": "安然纳宜无缝弹力男三角短裤",
+    "spec": "L",
+    "posterPrice": 260.0,
+    "posterY": 6442
+  },
+  {
+    "id": 37,
+    "category": 2,
+    "name": "安然纳宜纳米健康女内裤（肤色）",
+    "spec": "M/L/XL/XXL/XXXL",
+    "posterPrice": 198.0,
+    "posterY": 6526
+  },
+  {
+    "id": 38,
+    "category": 2,
+    "name": "安然纳宜纳米塑身文胸（肤色）",
+    "spec": "34/75A-38/85F",
+    "posterPrice": 1080.0,
+    "posterY": 6612
+  },
+  {
+    "id": 39,
+    "category": 2,
+    "name": "安然纳宜纳米塑身腰背夹（肤色）",
+    "spec": "64-82",
+    "posterPrice": 2380.0,
+    "posterY": 6696
+  },
+  {
+    "id": 40,
+    "category": 2,
+    "name": "安然纳宜纳米塑身束裤（肤色）",
+    "spec": "64-98",
+    "posterPrice": 2180.0,
+    "posterY": 6782
+  },
+  {
+    "id": 41,
+    "category": 2,
+    "name": "安然纳宜纳米健康男套装（肤色）",
+    "spec": "L/XL/XXL/XXXL",
+    "posterPrice": 860.0,
+    "posterY": 6865
+  },
+  {
+    "id": 42,
+    "category": 2,
+    "name": "纳米健康打底衫（长袖款）",
+    "spec": "M/L/XL/XXL",
+    "posterPrice": 359.0,
+    "posterY": 6948
+  },
+  {
+    "id": 43,
+    "category": 2,
+    "name": "舒柔无感内衣（肤色）",
+    "spec": "M/L/XL/XXL",
+    "posterPrice": 799.0,
+    "posterY": 7032
+  },
+  {
+    "id": 44,
+    "category": 2,
+    "name": "舒柔无感内衣（黑色）",
+    "spec": "L",
+    "posterPrice": 799.0,
+    "posterY": 7116
+  },
+  {
+    "id": 45,
+    "category": 2,
+    "name": "能量弹力男套装（肤色）",
+    "spec": "L/XL/XXL",
+    "posterPrice": 860.0,
+    "posterY": 7200
+  },
+  {
+    "id": 46,
+    "category": 2,
+    "name": "安然纳宜无缝弹力男平角短裤",
+    "spec": "L/XL",
+    "posterPrice": 280.0,
+    "posterY": 7283
+  },
+  {
+    "id": 47,
+    "category": 2,
+    "name": "安然纳宜纳米发热袜（女款）",
+    "spec": "均码",
+    "posterPrice": 115.0,
+    "posterY": 7422
+  },
+  {
+    "id": 48,
+    "category": 2,
+    "name": "安然纳宜纳米发热袜（男款）",
+    "spec": "均码",
+    "posterPrice": 115.0,
+    "posterY": 7506
+  },
+  {
+    "id": 49,
+    "category": 2,
+    "name": "安然纳宜能量健康男薄袜",
+    "spec": "均码",
+    "posterPrice": 110.0,
+    "posterY": 7591
+  },
+  {
+    "id": 50,
+    "category": 2,
+    "name": "能量健康女短袜",
+    "spec": "均码",
+    "posterPrice": 99.0,
+    "posterY": 7673
+  },
+  {
+    "id": 51,
+    "category": 2,
+    "name": "能量健康男短袜",
+    "spec": "均码",
+    "posterPrice": 99.0,
+    "posterY": 7756
+  },
+  {
+    "id": 52,
+    "category": 2,
+    "name": "安然纳宜能量健康女薄袜",
+    "spec": "均码",
+    "posterPrice": 110.0,
+    "posterY": 7841
+  },
+  {
+    "id": 53,
+    "category": 2,
+    "name": "安然纳宜能量健康男厚袜",
+    "spec": "43-46 39-42",
+    "posterPrice": 115.0,
+    "posterY": 7925
+  },
+  {
+    "id": 54,
+    "category": 2,
+    "name": "安然纳宜能量健康女厚袜",
+    "spec": "均码",
+    "posterPrice": 115.0,
+    "posterY": 8008
+  },
+  {
+    "id": 55,
+    "category": 2,
+    "name": "安然纳宜能量口罩（白色）",
+    "spec": "L/XL",
+    "posterPrice": 80.0,
+    "posterY": 8092
+  },
+  {
+    "id": 56,
+    "category": 2,
+    "name": "安然纳宜能量口罩（黑色）",
+    "spec": "L/XL",
+    "posterPrice": 80.0,
+    "posterY": 8178
+  },
+  {
+    "id": 57,
+    "category": 2,
+    "name": "安然纳宜立体口罩",
+    "spec": "S",
+    "posterPrice": 75.0,
+    "posterY": 8261
+  },
+  {
+    "id": 58,
+    "category": 2,
+    "name": "安然纳宜口罩（新款）",
+    "spec": "均码",
+    "posterPrice": 75.0,
+    "posterY": 8345
+  },
+  {
+    "id": 59,
+    "category": 2,
+    "name": "安然纳宜能量护膝",
+    "spec": "S/M/L/XL",
+    "posterPrice": 499.0,
+    "posterY": 8428
+  },
+  {
+    "id": 60,
+    "category": 2,
+    "name": "腹带",
+    "spec": "M",
+    "posterPrice": 360.0,
+    "posterY": 8512
+  },
+  {
+    "id": 61,
+    "category": 2,
+    "name": "安然纳宜舒脉护腰",
+    "spec": "L/XL",
+    "posterPrice": 680.0,
+    "posterY": 8594
+  },
+  {
+    "id": 62,
+    "category": 2,
+    "name": "安然纳宜舒脉颈托",
+    "spec": "均码",
+    "posterPrice": 135.0,
+    "posterY": 8678
+  },
+  {
+    "id": 63,
+    "category": 2,
+    "name": "安然纳宜爱心卡",
+    "spec": "8.5×5.5cm",
+    "posterPrice": 120.0,
+    "posterY": 8760
+  },
+  {
+    "id": 64,
+    "category": 2,
+    "name": "安然纳宜能量眼罩",
+    "spec": "均码",
+    "posterPrice": 138.0,
+    "posterY": 8845
+  },
+  {
+    "id": 65,
+    "category": 2,
+    "name": "安然纳宜纳米发热多功能垫",
+    "spec": "32×21cm",
+    "posterPrice": 68.0,
+    "posterY": 8928
+  },
+  {
+    "id": 66,
+    "category": 2,
+    "name": "安然纳宜肤色腹带",
+    "spec": "S/M/L/XL/XXL",
+    "posterPrice": 360.0,
+    "posterY": 9012
+  },
+  {
+    "id": 67,
+    "category": 2,
+    "name": "安然纳宜能量多功能帽",
+    "spec": "L/XL",
+    "posterPrice": 200.0,
+    "posterY": 9096
+  },
+  {
+    "id": 68,
+    "category": 2,
+    "name": "安然纳宜纳米发热坐垫",
+    "spec": "48×48cm",
+    "posterPrice": 218.0,
+    "posterY": 9179
+  },
+  {
+    "id": 69,
+    "category": 2,
+    "name": "安然纳宜纳米能量坐垫",
+    "spec": "48×48cm",
+    "posterPrice": 218.0,
+    "posterY": 9264
+  },
+  {
+    "id": 70,
+    "category": 2,
+    "name": "安然纳宜棒球帽2022版",
+    "spec": "黑色/浅米色",
+    "posterPrice": 200.0,
+    "posterY": 9348
+  },
+  {
+    "id": 71,
+    "category": 2,
+    "name": "安然纳宜纳米能量多功能垫",
+    "spec": "32cm×21cm",
+    "posterPrice": 68.0,
+    "posterY": 9432
+  },
+  {
+    "id": 72,
+    "category": 2,
+    "name": "抗菌防螨夏凉被1.5",
+    "spec": "150*200cm",
+    "posterPrice": 2200.0,
+    "posterY": 9580
+  },
+  {
+    "id": 73,
+    "category": 2,
+    "name": "安然纳宜纳米发热被（双人）",
+    "spec": "2.0×2.3m",
+    "posterPrice": 4200.0,
+    "posterY": 9666
+  },
+  {
+    "id": 74,
+    "category": 2,
+    "name": "安然纳宜纳米发热被（单人）",
+    "spec": "1.5m×2.1m",
+    "posterPrice": 3800.0,
+    "posterY": 9752
+  },
+  {
+    "id": 75,
+    "category": 2,
+    "name": "安然纳宜纳米发热垫",
+    "spec": "1.8m×2.0m",
+    "posterPrice": 4200.0,
+    "posterY": 9836
+  },
+  {
+    "id": 76,
+    "category": 2,
+    "name": "安然纳宜纳米能量床垫1.5",
+    "spec": "150×200cm",
+    "posterPrice": 3450.0,
+    "posterY": 9919
+  },
+  {
+    "id": 77,
+    "category": 2,
+    "name": "安然纳宜纳米能量双人被",
+    "spec": "203×229cm",
+    "posterPrice": 3900.0,
+    "posterY": 10002
+  },
+  {
+    "id": 78,
+    "category": 2,
+    "name": "安然纳宜纳米能量B型枕",
+    "spec": "35×60cm",
+    "posterPrice": 760.0,
+    "posterY": 10086
+  },
+  {
+    "id": 79,
+    "category": 2,
+    "name": "安然纳宜纳米能量空调被",
+    "spec": "203×229cm",
+    "posterPrice": 3000.0,
+    "posterY": 10170
+  },
+  {
+    "id": 80,
+    "category": 2,
+    "name": "安然纳宜纳米能量单人被",
+    "spec": "150×229cm",
+    "posterPrice": 3600.0,
+    "posterY": 10255
+  },
+  {
+    "id": 81,
+    "category": 2,
+    "name": "安然纳宜纳米能量夏凉枕",
+    "spec": "39×59cm",
+    "posterPrice": 880.0,
+    "posterY": 10340
+  },
+  {
+    "id": 82,
+    "category": 2,
+    "name": "安然纳宜纳米能量床垫1.8",
+    "spec": "180×200cm",
+    "posterPrice": 4200.0,
+    "posterY": 10422
+  },
+  {
+    "id": 83,
+    "category": 3,
+    "name": "安然众合牌钙维生素D维生素K片",
+    "spec": "1g/片*90",
+    "posterPrice": 120.0,
+    "posterY": 11420
+  },
+  {
+    "id": 84,
+    "category": 3,
+    "name": "珍珠远志大豆提取物胶囊",
+    "spec": "90粒/瓶",
+    "posterPrice": 398.0,
+    "posterY": 11508
+  },
+  {
+    "id": 85,
+    "category": 3,
+    "name": "新多种维生素矿物质片",
+    "spec": "0.8g/片*90",
+    "posterPrice": 158.0,
+    "posterY": 11592
+  },
+  {
+    "id": 86,
+    "category": 3,
+    "name": "多种维生素蛋白粉（罐装）",
+    "spec": "500g/罐*2罐/盒",
+    "posterPrice": 720.0,
+    "posterY": 11679
+  },
+  {
+    "id": 87,
+    "category": 3,
+    "name": "多种维生素蛋白粉（袋装）",
+    "spec": "10g/袋*30袋/盒",
+    "posterPrice": 260.0,
+    "posterY": 11766
+  },
+  {
+    "id": 88,
+    "category": 3,
+    "name": "安然众合牌维生素C咀嚼片（甜橙味）",
+    "spec": "0.8g/片×90片/瓶",
+    "posterPrice": 98.0,
+    "posterY": 11850
+  },
+  {
+    "id": 89,
+    "category": 3,
+    "name": "安然众合褪黑素片",
+    "spec": "0.5g/片*60片/瓶",
+    "posterPrice": 55.0,
+    "posterY": 11937
+  },
+  {
+    "id": 90,
+    "category": 3,
+    "name": "安然众合辅酶Q10胶囊",
+    "spec": "300mg/粒*60粒/瓶",
+    "posterPrice": 260.0,
+    "posterY": 12023
+  },
+  {
+    "id": 91,
+    "category": 3,
+    "name": "安然众合桑叶黄芪胶囊",
+    "spec": "27g（300mg/粒x90粒）",
+    "posterPrice": 460.0,
+    "posterY": 12109
+  },
+  {
+    "id": 92,
+    "category": 3,
+    "name": "安然众合香菇葛根黄芪胶囊",
+    "spec": "27g（300mg/粒x90粒）",
+    "posterPrice": 365.0,
+    "posterY": 12193
+  },
+  {
+    "id": 93,
+    "category": 3,
+    "name": "安然众合香黄片",
+    "spec": "45g（500mg/片x90片）",
+    "posterPrice": 495.0,
+    "posterY": 12278
+  },
+  {
+    "id": 94,
+    "category": 3,
+    "name": "安然众合葡萄籽丹参胶囊",
+    "spec": "27g（300mg/粒x90粒）",
+    "posterPrice": 280.0,
+    "posterY": 12366
+  },
+  {
+    "id": 95,
+    "category": 4,
+    "name": "人参能量风味饮",
+    "spec": "280ml/瓶×24瓶/盒",
+    "posterPrice": 288.0,
+    "posterY": 13348
+  },
+  {
+    "id": 96,
+    "category": 4,
+    "name": "天萃百龄人参酒（单瓶）",
+    "spec": "500ml/瓶",
+    "posterPrice": 998.0,
+    "posterY": 13432
+  },
+  {
+    "id": 97,
+    "category": 4,
+    "name": "人参当归复合调味料",
+    "spec": "20g/袋×15袋/盒",
+    "posterPrice": 150.0,
+    "posterY": 13516
+  },
+  {
+    "id": 98,
+    "category": 4,
+    "name": "人参精粹饮",
+    "spec": "50ml*15瓶",
+    "posterPrice": 4660.0,
+    "posterY": 13600
+  },
+  {
+    "id": 99,
+    "category": 4,
+    "name": "安然众合参命源100人参饮品（2025升级）",
+    "spec": "50mlX15瓶",
+    "posterPrice": 586.0,
+    "posterY": 13682
+  },
+  {
+    "id": 100,
+    "category": 4,
+    "name": "安然众合复合益生菌（即食型）（1600亿/袋）",
+    "spec": "60g（2g/袋×30袋）",
+    "posterPrice": 288.0,
+    "posterY": 13766
+  },
+  {
+    "id": 101,
+    "category": 4,
+    "name": "人参紫米茯苓营养代餐奶昔固体饮料",
+    "spec": "15g*30条",
+    "posterPrice": 298.0,
+    "posterY": 13850
+  },
+  {
+    "id": 102,
+    "category": 4,
+    "name": "人参啤酒",
+    "spec": "330ml/罐*24罐/箱",
+    "posterPrice": 324.0,
+    "posterY": 13934
+  },
+  {
+    "id": 103,
+    "category": 4,
+    "name": "安然众合百合枇杷叶虫草压片糖果",
+    "spec": "0.8g/片X60片/瓶",
+    "posterPrice": 198.0,
+    "posterY": 14016
+  },
+  {
+    "id": 104,
+    "category": 4,
+    "name": "安然众合鹿血牡蛎肽人参压片糖果",
+    "spec": "22.5g（0.5g/片X45片/瓶）",
+    "posterPrice": 299.0,
+    "posterY": 14100
+  },
+  {
+    "id": 105,
+    "category": 4,
+    "name": "安然众合蓝莓叶黄素酯压片糖果",
+    "spec": "81g（90片）",
+    "posterPrice": 198.0,
+    "posterY": 14186
+  },
+  {
+    "id": 106,
+    "category": 4,
+    "name": "安然众合岩藻多糖猴头菇植物饮料",
+    "spec": "500ml（50ml/瓶X10瓶）",
+    "posterPrice": 589.0,
+    "posterY": 14270
+  },
+  {
+    "id": 107,
+    "category": 4,
+    "name": "安然众合L-阿拉伯糖核桃肽固体饮料",
+    "spec": "210g（7g/袋x30袋/盒）",
+    "posterPrice": 320.0,
+    "posterY": 14353
+  },
+  {
+    "id": 108,
+    "category": 4,
+    "name": "安然众合MAX活能复合果汁饮料",
+    "spec": "120ml/袋x6袋/盒",
+    "posterPrice": 360.0,
+    "posterY": 14439
+  },
+  {
+    "id": 109,
+    "category": 4,
+    "name": "安然众合生姜固体饮料",
+    "spec": "8g袋x10袋/盒",
+    "posterPrice": 50.0,
+    "posterY": 14523
+  },
+  {
+    "id": 110,
+    "category": 4,
+    "name": "安然众合清畅套装（2024升级）",
+    "spec": "",
+    "posterPrice": 1588.0,
+    "posterY": 14606
+  },
+  {
+    "id": 111,
+    "category": 4,
+    "name": "安然众合豆豆豆液",
+    "spec": "800ml（50mlx16）",
+    "posterPrice": 310.0,
+    "posterY": 14804
+  },
+  {
+    "id": 112,
+    "category": 4,
+    "name": "安然众合低聚果糖复合植物饮料",
+    "spec": "640ml（320mlx2）",
+    "posterPrice": 360.0,
+    "posterY": 14890
+  },
+  {
+    "id": 113,
+    "category": 4,
+    "name": "安然众合普洱黄精茶",
+    "spec": "80g（4gx20）",
+    "posterPrice": 220.0,
+    "posterY": 14974
+  },
+  {
+    "id": 114,
+    "category": 5,
+    "name": "慕瑟参萃焕肤精华液（赠体验装）",
+    "spec": "50ml+3体验装1.5ml",
+    "posterPrice": 628.0,
+    "posterY": 15977
+  },
+  {
+    "id": 115,
+    "category": 5,
+    "name": "安然宜生滋润护体露",
+    "spec": "220g",
+    "posterPrice": 98.0,
+    "posterY": 16068
+  },
+  {
+    "id": 116,
+    "category": 5,
+    "name": "N57焕颜轻盈防晒乳",
+    "spec": "50g",
+    "posterPrice": 198.0,
+    "posterY": 16156
+  },
+  {
+    "id": 117,
+    "category": 5,
+    "name": "慕瑟恒颜参萃精华霜",
+    "spec": "50g",
+    "posterPrice": 428.0,
+    "posterY": 16241
+  },
+  {
+    "id": 118,
+    "category": 5,
+    "name": "慕瑟恒颜系列护肤套组",
+    "spec": "6件/套",
+    "posterPrice": 2058.0,
+    "posterY": 16327
+  },
+  {
+    "id": 119,
+    "category": 5,
+    "name": "慕瑟恒颜参萃精粹水",
+    "spec": "120ml",
+    "posterPrice": 298.0,
+    "posterY": 16414
+  },
+  {
+    "id": 120,
+    "category": 5,
+    "name": "N57淡斑美白精华液",
+    "spec": "30ml/瓶",
+    "posterPrice": 420.0,
+    "posterY": 16499
+  },
+  {
+    "id": 121,
+    "category": 5,
+    "name": "慕瑟恒颜参萃洁面乳",
+    "spec": "125g",
+    "posterPrice": 168.0,
+    "posterY": 16583
+  },
+  {
+    "id": 122,
+    "category": 5,
+    "name": "慕瑟恒颜参萃精华眼霜",
+    "spec": "20g",
+    "posterPrice": 398.0,
+    "posterY": 16670
+  },
+  {
+    "id": 123,
+    "category": 5,
+    "name": "纳米面膜",
+    "spec": "均码",
+    "posterPrice": 55.0,
+    "posterY": 16756
+  },
+  {
+    "id": 124,
+    "category": 5,
+    "name": "慕瑟芦荟胶",
+    "spec": "40g",
+    "posterPrice": 60.0,
+    "posterY": 16843
+  },
+  {
+    "id": 125,
+    "category": 5,
+    "name": "慕瑟恒颜参萃精华面膜",
+    "spec": "28gx5片",
+    "posterPrice": 148.0,
+    "posterY": 16929
+  },
+  {
+    "id": 126,
+    "category": 6,
+    "name": "旅行洗护套装",
+    "spec": "3*50g",
+    "posterPrice": 39.9,
+    "posterY": 17975
+  },
+  {
+    "id": 127,
+    "category": 6,
+    "name": "安然宜生柔润护手霜",
+    "spec": "60g/瓶",
+    "posterPrice": 55.0,
+    "posterY": 18062
+  },
+  {
+    "id": 128,
+    "category": 6,
+    "name": "安然宜生滋润柔顺洗发露",
+    "spec": "500g/瓶",
+    "posterPrice": 89.0,
+    "posterY": 18146
+  },
+  {
+    "id": 129,
+    "category": 6,
+    "name": "安然宜生滋润舒爽沐浴露",
+    "spec": "500g/瓶",
+    "posterPrice": 89.0,
+    "posterY": 18230
+  },
+  {
+    "id": 130,
+    "category": 6,
+    "name": "安然众合人参健齿多效牙膏",
+    "spec": "140g/支",
+    "posterPrice": 39.0,
+    "posterY": 18312
+  },
+  {
+    "id": 131,
+    "category": 6,
+    "name": "安然众合蛋白营养护发素",
+    "spec": "300g/瓶",
+    "posterPrice": 55.0,
+    "posterY": 18398
+  },
+  {
+    "id": 132,
+    "category": 6,
+    "name": "安然宜生滋润护体露",
+    "spec": "220g",
+    "posterPrice": 98.0,
+    "posterY": 18484
+  },
+  {
+    "id": 133,
+    "category": 6,
+    "name": "安然众合牌抑菌洗液",
+    "spec": "138ml",
+    "posterPrice": 35.0,
+    "posterY": 18565
+  },
+  {
+    "id": 134,
+    "category": 6,
+    "name": "安然众合口腔清新喷雾剂",
+    "spec": "15ml",
+    "posterPrice": 26.0,
+    "posterY": 18649
+  },
+  {
+    "id": 135,
+    "category": 6,
+    "name": "安然众合浓缩果蔬餐具洗洁精",
+    "spec": "1000g",
+    "posterPrice": 60.0,
+    "posterY": 18773
+  },
+  {
+    "id": 136,
+    "category": 6,
+    "name": "安然众合浓缩多用途清洁剂",
+    "spec": "1L",
+    "posterPrice": 60.0,
+    "posterY": 18858
+  },
+  {
+    "id": 137,
+    "category": 6,
+    "name": "安然众合浓缩油污去渍剂",
+    "spec": "1L",
+    "posterPrice": 60.0,
+    "posterY": 18941
+  },
+  {
+    "id": 138,
+    "category": 6,
+    "name": "安然众合浓缩洗衣液",
+    "spec": "1L",
+    "posterPrice": 85.0,
+    "posterY": 19024
+  },
+  {
+    "id": 139,
+    "category": 6,
+    "name": "安然众合浓缩衣物顽渍预洗剂",
+    "spec": "400ml",
+    "posterPrice": 45.0,
+    "posterY": 19109
+  },
+  {
+    "id": 140,
+    "category": 6,
+    "name": "负离子卫生巾日用装",
+    "spec": "6包",
+    "posterPrice": 150.0,
+    "posterY": 19232
+  },
+  {
+    "id": 141,
+    "category": 6,
+    "name": "负离子卫生巾夜用装",
+    "spec": "6包",
+    "posterPrice": 162.0,
+    "posterY": 19317
+  },
+  {
+    "id": 142,
+    "category": 6,
+    "name": "负离子卫生巾护垫装",
+    "spec": "6包",
+    "posterPrice": 198.0,
+    "posterY": 19400
+  }
+]

@@ -9,3 +9,15 @@
 !package-lock.json
 !RAYAI_AURORA_NOTICE.md
 !WEBSTACK_NOTICE.md
+!/product-prices/
+!/product-prices/index.html
+!/product-prices/styles.css
+!/product-prices/app.js
+!/product-prices/price-data.js
+!/product-prices/images/
+!/product-prices/images/category-[0-6].png
+!/product-prices/images/brand-display.webp
+!/product-prices/images/shop-qr.webp
+!/product-prices/fonts/
+!/product-prices/fonts/source-han-sans-sc.woff2
+!/product-prices/fonts/OFL.txt
