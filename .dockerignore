@@ -4,6 +4,8 @@
 !*.html
 !*.css
 !*.png
+!recommend-logos.webp
 !package.json
 !package-lock.json
 !RAYAI_AURORA_NOTICE.md
+!WEBSTACK_NOTICE.md
