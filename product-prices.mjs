@@ -82,6 +82,7 @@ export async function fetchPriceSnapshot(source, fetchSnapshot = fetch) {
 export function createProductPricePage(source, fetchSnapshot = fetch) {
   let current;
   let checkedAt;
+  let hasPublishedSnapshot = false;
   let refreshAfter = 0;
   let refreshing;
 
@@ -90,11 +91,12 @@ export function createProductPricePage(source, fetchSnapshot = fetch) {
     if (!source) return current;
     checkedAt ??= Date.parse(parsePriceSnapshotScript(current).checkedAt);
     if (Date.now() >= refreshAfter) {
-      refreshing ??= fetchPriceSnapshot(source, fetchSnapshot).then(snapshot => {
+      refreshing ??= fetchPriceSnapshot(typeof source === 'function' ? source() : source, fetchSnapshot).then(snapshot => {
         const nextTime = Date.parse(snapshot.checkedAt);
         if (nextTime >= checkedAt && nextTime <= Date.now() + 5 * 60_000) {
           current = priceSnapshotScript(snapshot);
           checkedAt = nextTime;
+          hasPublishedSnapshot = true;
         }
       }).catch(() => {
         // Continue serving the last verified snapshot while storage is unavailable.
@@ -121,6 +123,9 @@ export function createProductPricePage(source, fetchSnapshot = fetch) {
     try {
       const file = new URL(`.${base}${name}`, import.meta.url);
       const data = name === 'price-data.js' ? await priceData(file) : await readFile(file);
+      if (name === 'price-data.js') {
+        res.setHeader('X-Anran-Price-Source', hasPublishedSnapshot ? 'published' : 'bundled');
+      }
       sendAsset(res, req.method, data, type);
     } catch {
       sendAsset(res, req.method, '暂时无法读取价格表资源。', 'text/plain; charset=utf-8', 503);
