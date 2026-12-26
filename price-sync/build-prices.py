@@ -94,16 +94,17 @@ def public_item(row, mall, detail, old, checked_at):
     mall_id=mall["goodsId"] if mall else (old or {}).get("mallId")
     mall_name=detail.get("name") or (mall["goodsName"] if mall else (old or {}).get("mallName"))
     unit=detail.get("unit") or (mall or {}).get("meteringUnit") or (old or {}).get("unit")
-    if (detail.get("status") in OFF_STATUS or (mall or {}).get("goodsStatus") in OFF_STATUS
+    if (detail.get("isDisplay") is False or detail.get("status") in OFF_STATUS or (mall or {}).get("goodsStatus") in OFF_STATUS
             or (not mall and (old or {}).get("state")=="off")):
         state="off"
     elif mall:
         url=f"https://www.anranego.com/#/goods/detail?id={mall_id}"
         low=price(mall["lowestPrice"]) or price(mall["price"])
         high=price(mall["highestPrice"]) or low
-        variants=[sku for sku in detail.get("skus",[]) if sku.get("name") and price(sku.get("price")) is not None]
-        if low and not ((high>low or mall.get("isMoreSku") is True) and not variants):
-            state="out" if mall["isInStock"] is False else "active"
+        variants=[dict(sku,price=price(sku.get("price"))) for sku in detail.get("skus",[]) if sku.get("name")]
+        if low and not ((high>low or mall.get("isMoreSku") is True) and not any(sku["price"] is not None for sku in variants)):
+            all_unavailable=bool(variants) and all(sku["inStock"] is False for sku in variants)
+            state="out" if mall["isInStock"] is False or all_unavailable else "active"
             last=checked_at
         if row["category"]==2 and variants and all(sku_sizes(v["name"]) or v["name"]=="均码" for v in variants):
             spec=" / ".join(dict.fromkeys(v["name"] for v in variants))
@@ -148,6 +149,7 @@ def build(*, snapshot_only=False):
     poster=load("poster-products.json")
     previous=old_rows()
     exact,core=defaultdict(list),defaultdict(list)
+    catalog_by_id={entry["goodsId"]:entry for entry in catalog["entries"]}
     for entry in catalog["entries"]:
         exact[key(entry["goodsName"])].append(entry)
         core[unbrand(entry["goodsName"])].append(entry)
@@ -155,8 +157,12 @@ def build(*, snapshot_only=False):
     audit=[]
     linked=set()
     for row in poster:
-        mall,method,note=find_match(row,exact,core)
         previous_row=previous.get(row["id"],{})
+        known=catalog_by_id.get(previous_row.get("mallId"))
+        if known and previous_row.get("checkedAt"):
+            mall,method,note=known,"已核对的商城商品编号",""
+        else:
+            mall,method,note=find_match(row,exact,core)
         goods_id=mall["goodsId"] if mall else previous_row.get("mallId")
         detail=details.get(goods_id,{})
         item=public_item(row,mall,detail,previous_row,checked_at)
@@ -170,7 +176,7 @@ def build(*, snapshot_only=False):
             match_state="已对应"
             if item["state"]=="off":
                 match_state="确认下架"
-            sku_values=" | ".join(f'{s["name"]} ¥{s["price"]:g}' for s in item["variants"])
+            sku_values=" | ".join(f'{s["name"]} ¥{s["price"]:g}' for s in item["variants"] if s["price"] is not None)
             spec_result=spec_evidence(row,detail)
         else:
             match_state="确认下架" if item["state"]=="off" else "待确认"
