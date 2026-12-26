@@ -39,11 +39,6 @@ function rowFor(item) {
   description.append(element("div", item.name, "title"));
   if (item.spec) description.append(element("span", item.spec, "meta"));
   if (item.state === "out") description.append(element("span", "暂时缺货", "badge"));
-  if (item.state === "pending") {
-    description.append(element("span", "待确认", "badge"));
-    const timestamp = item.checkedAt ? dateFormatter.format(new Date(item.checkedAt)) : "2026/12/25 原图";
-    description.append(element("span", "价格来源 · " + timestamp, "meta"));
-  }
   if (item.variants.length > 1) description.append(element("span", "展开规格 ▾", "expand-caption"));
   const amount = element("div", null, "amount");
   if (item.minPrice == null) {
@@ -64,9 +59,11 @@ function rowFor(item) {
   if (expandable) {
     const details = element("div", null, "variants");
     for (const sku of item.variants) {
-      const label = sku.name + (sku.inStock === false ? " · 暂时缺货" : "");
+      const unavailable = item.state === "out" || sku.inStock === false;
+      const label = element("span", sku.name, unavailable ? "variant-unavailable" : "");
+      if (unavailable) label.append(" ", element("span", "缺货", "badge"));
       const variant = element("div", null, "variant");
-      variant.append(element("span", label), element("span", money(sku.price), "amount"));
+      variant.append(label, element("span", sku.price == null ? "—" : money(sku.price), "amount"));
       details.append(variant);
     }
     if (item.url) {
@@ -105,7 +102,7 @@ function render() {
   for (const [index, title] of categories.entries()) {
     if (activeCategory !== -1 && activeCategory !== index) continue;
     const items = source.items.filter((item) => {
-      if (item.category !== index || item.state === "off") return false;
+      if (item.category !== index || !["active", "out"].includes(item.state)) return false;
       const haystack = normalized([item.name, item.posterName, item.spec, title,
         ...item.variants.map((sku) => sku.name)].join(" "));
       return keywords.every((keyword) => haystack.includes(keyword));

@@ -16,10 +16,8 @@ if (!output) throw new Error('用法：node price-sync/refresh.mjs <输出快照
 const baselineFile = new URL('../product-prices/price-data.js', import.meta.url);
 const baseline = parsePriceSnapshotScript(await readFile(baselineFile, 'utf8'));
 const source = process.env.PRODUCT_PRICE_SNAPSHOT_URL;
-const previous = source ? await fetchPriceSnapshot(source) : baseline;
-if (Date.parse(previous.checkedAt) < Date.parse(baseline.checkedAt)) {
-  throw new Error('现网快照早于随站发布的基线，请核对数据来源。');
-}
+const published = source ? await fetchPriceSnapshot(source) : baseline;
+const previous = Date.parse(published.checkedAt) >= Date.parse(baseline.checkedAt) ? published : baseline;
 
 const work = await mkdtemp(join(tmpdir(), 'anran-price-sync-'));
 try {
@@ -33,26 +31,24 @@ try {
   }
   await run(python, ['build-prices.py', '--snapshot-only'], { cwd: work, timeout: 60_000 });
   const updated = parsePriceSnapshotScript(await readFile(join(work, 'price-data.js'), 'utf8'));
-  const visible = data => data.items.filter(item => item.state !== 'off');
-  const pending = data => data.filter(item => item.state === 'pending').length;
+  const visible = data => data.items.filter(item => ['active', 'out'].includes(item.state));
   const earlier = visible(previous);
   const next = visible(updated);
   const categories = new Set(next.map(item => item.category));
   const nextTime = Date.parse(updated.checkedAt);
   if (nextTime <= Date.parse(previous.checkedAt) || nextTime > Date.now() + 5 * 60_000 ||
-      next.length < earlier.length * 0.7 || earlier.some(item => !categories.has(item.category)) ||
-      pending(next) > pending(earlier) + Math.max(5, Math.floor(earlier.length * 0.1))) {
-    throw new Error('核验时间、商品数量、分类或待确认数量异常，保留上一份价格快照。');
+      next.length < earlier.length * 0.7 || earlier.some(item => !categories.has(item.category))) {
+    throw new Error('核验时间、商品数量或分类异常，保留上一份价格快照。');
   }
   const destination = resolve(output);
   const staging = `${destination}.${process.pid}.tmp`;
   try {
-    await writeFile(staging, JSON.stringify(updated) + '\n', { flag: 'wx' });
+    await writeFile(staging, JSON.stringify({ ...updated, items: next }) + '\n', { flag: 'wx' });
     await rename(staging, destination);
   } finally {
     await rm(staging, { force: true });
   }
-  console.log(JSON.stringify({ checkedAt: updated.checkedAt, products: next.length, pending: pending(next) }));
+  console.log(JSON.stringify({ checkedAt: updated.checkedAt, products: next.length }));
 } finally {
   await rm(work, { recursive: true, force: true });
 }

@@ -14,11 +14,15 @@ def fetch(goods_id):
                 return goods_id,{"error":"详情未返回该商品"}
             skus=[]
             for sku in item.get("goodsSkuList") or []:
-                if sku.get("isSale") is False:
-                    continue
                 stock=sku.get("skuStock")
-                skus.append(dict(name=sku.get("skuName"),price=sku.get("skuPrice"),
-                    inStock=stock>0 if isinstance(stock,(int,float)) else None))
+                if sku.get("isSale") is False or stock == 0:
+                    in_stock=False
+                elif isinstance(stock,(int,float)) and stock > 0:
+                    in_stock=True
+                else:
+                    # A negative value is a storefront sentinel, not a zero balance.
+                    in_stock=None
+                skus.append(dict(name=sku.get("skuName"),price=sku.get("skuPrice"),inStock=in_stock))
             return goods_id,dict(name=item.get("goodsName"),status=item.get("goodsStatus"),
                  isDisplay=item.get("isDisplay"),unit=item.get("meteringUnit"),skus=skus)
         except (OSError,ValueError,KeyError,TypeError) as error:

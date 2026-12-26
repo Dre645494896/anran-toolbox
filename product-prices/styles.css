@@ -268,7 +268,15 @@ summary.summary::-webkit-details-marker { display: none; }
 }
 .variant + .variant { border-top: 1px solid #cbdfe2; }
 .variant .amount { font-size: 1rem; }
+.variant-unavailable { color: #536179; }
 .item a { display: inline-flex; min-height: 40px; align-items: center; font-size: .85rem; }
 #empty, noscript { display: block; padding: 24px 16px; text-align: center; color: #46646c; }
 .shop-footer { padding: 0 var(--gutter) 8%; }
 .shop-footer .mall { margin-top: 0; }
+
+@media (max-width: 760px) {
+  .hero > .brand { width: 40%; }
+  .amount:not(.is-text) {
+    font-family: inherit;
+  }
+}
