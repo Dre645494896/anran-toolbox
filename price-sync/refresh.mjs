@@ -16,10 +16,8 @@ if (!output) throw new Error('用法：node price-sync/refresh.mjs <输出快照
 const baselineFile = new URL('../product-prices/price-data.js', import.meta.url);
 const baseline = parsePriceSnapshotScript(await readFile(baselineFile, 'utf8'));
 const source = process.env.PRODUCT_PRICE_SNAPSHOT_URL;
-const previous = source ? await fetchPriceSnapshot(source) : baseline;
-if (Date.parse(previous.checkedAt) < Date.parse(baseline.checkedAt)) {
-  throw new Error('现网快照早于随站发布的基线，请核对数据来源。');
-}
+const published = source ? await fetchPriceSnapshot(source) : baseline;
+const previous = Date.parse(published.checkedAt) >= Date.parse(baseline.checkedAt) ? published : baseline;
 
 const work = await mkdtemp(join(tmpdir(), 'anran-price-sync-'));
 try {
