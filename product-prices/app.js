@@ -1,5 +1,14 @@
 "use strict";
 
+const isMobileDevice = navigator.userAgentData?.mobile === true
+  || /Android|iPhone|iPad|iPod|Windows Phone/i.test(navigator.userAgent)
+  || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+if (isMobileDevice) {
+  for (const link of document.querySelectorAll(".mall")) {
+    link.href = "https://m.anranego.com/#/";
+  }
+}
+
 const categories = ["电子科技", "安然健康家", "功能纺织", "保健食品", "健康食品", "养颜护肤", "家居生活"];
 const source = window.PRICE_DATA;
 const byId = (id) => document.getElementById(id);
