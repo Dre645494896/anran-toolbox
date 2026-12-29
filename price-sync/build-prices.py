@@ -235,7 +235,7 @@ def save_web_data(checked_at,items, *, snapshot_only=False):
     font_asset="fonts/source-han-sans-sc.woff2"
     style=style.replace(f'url("{font_asset}")',f'url("{embedded(font_asset)}")')
     code=Path("app.js").read_text(encoding="utf-8-sig")
-    data["images"]=[embedded(f"images/category-{index}.png") for index in range(len(CATEGORIES))]
+    data["images"]=[embedded(f"images/category-{index}.webp") for index in range(len(CATEGORIES))]
     page=page.replace('<link rel="stylesheet" href="styles.css">',f"<style>{style}</style>")
     page=page.replace('  <script src="price-data.js" defer></script>\n',"")
     page=page.replace('  <script src="app.js" defer></script>\n',"")

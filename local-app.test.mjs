@@ -90,7 +90,7 @@ test('the public product-price page exposes only its own assets without a site s
   assert.equal(page.headers['set-cookie'], undefined);
   for (const [file, type] of [
     ['price-data.js', /^text\/javascript/],
-    ['images/category-0.png', /^image\/png/],
+    ['images/category-0.webp', /^image\/webp/],
     ['fonts/source-han-sans-sc.woff2', /^font\/woff2/],
   ]) {
     const asset = await getPath('/product-prices/' + file);

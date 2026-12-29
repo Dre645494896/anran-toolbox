@@ -12,8 +12,8 @@ const files = new Map([
   ['images/brand-display.webp', ['images/brand-display.webp', 'image/webp']],
   ['images/shop-qr.webp', ['images/shop-qr.webp', 'image/webp']],
   ...Array.from({ length: 7 }, (_, index) => {
-    const file = `images/category-${index}.png`;
-    return [file, [file, 'image/png']];
+    const file = `images/category-${index}.webp`;
+    return [file, [file, 'image/webp']];
   }),
 ]);
 const states = new Set(['active', 'out', 'off', 'pending']);
