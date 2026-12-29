@@ -5,17 +5,7 @@ export const logoColumns = 16;
 export const recommendations = {
   "常用推荐": [
     ["安然纳米产品价格表","查询安然纳米产品的售价、规格及供货状态。","/product-prices/",null],
-    ["Dribbble","全球UI设计师作品分享平台。","https://dribbble.com/",0],
-    ["Behance","Adobe旗下的设计师交流平台，来自世界各地的设计师在这里分享自己的作品。","https://behance.net/",1],
-    ["UI中国","图形交互与界面设计交流、作品展示、学习平台。","http://www.ui.cn/",2],
-    ["站酷","中国人气设计师互动平台","http://www.zcool.com.cn/",3],
-    ["Pinterest","全球美图收藏采集站","https://www.pinterest.com/",4],
-    ["花瓣","收集灵感,保存有用的素材","http://huaban.com/",5],
-    ["Medium","高质量设计文章","https://medium.com/",6],
-    ["优设","设计师交流学习平台","http://www.uisdc.com/",7],
-    ["Producthunt","发现新鲜有趣的产品","https://www.producthunt.com/",8],
-    ["Youtube","全球最大的学习分享平台","https://www.youtube.com/",9],
-    ["Google","全球最大的UI学习分享平台","https://www.google.com/",10],
+    ["极简待办","记录和管理待办事项。","https://mintodo.cn/",null],
   ],
   "推荐": [
     ["阿里云","点击领取2000元限量云产品优惠券","https://www.aliyun.com/minisite/goods?userCode=xtct5egx&share_source=copy_link",11],
