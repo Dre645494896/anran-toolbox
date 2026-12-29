@@ -128,7 +128,7 @@ function render() {
     section.setAttribute("aria-labelledby", heading.id);
     if (!keywords.length) {
       const image = element("img");
-      image.src = source.images?.[index] ?? ("images/category-" + index + ".png");
+      image.src = source.images?.[index] ?? ("images/category-" + index + ".webp");
       image.alt = "";
       image.loading = index === 0 ? "eager" : "lazy";
       image.width = 1500;
