@@ -42,7 +42,7 @@ function card([name, description, url, logoIndex]) {
   return link;
 }
 
-export function initRecommendations(nav, content) {
+export function initRecommendations(nav, content, onSelect) {
   const headings = new Map();
   for (const [name, entries] of Object.entries(recommendations)) {
     const section = element('section', 'recommend-section');
@@ -65,6 +65,7 @@ export function initRecommendations(nav, content) {
     link.addEventListener('click', event => {
       if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       event.preventDefault();
+      onSelect(heading.id);
       heading.focus({ preventScroll: true });
       heading.scrollIntoView({ block: 'start' });
     });
@@ -86,12 +87,15 @@ export function initRecommendations(nav, content) {
   }
   nav.append(externalLink('recommend-nav-link', 'https://webstack.cc/cn/about.html', '关于本站 ↗'));
 
+  const firstHeading = headings.values().next().value;
   let current;
   function syncCurrentCategory() {
     if (!content.getClientRects().length) return;
+    const scrollMargin = parseFloat(getComputedStyle(firstHeading).scrollMarginBlockStart);
+    const boundary = Math.max(64, scrollMargin + 1);
     let visible = links.get('常用推荐');
     for (const [name, heading] of headings) {
-      if (heading.getBoundingClientRect().top > 64) break;
+      if (heading.getBoundingClientRect().top > boundary) break;
       if (links.has(name)) visible = links.get(name);
     }
     if (current === visible) return;

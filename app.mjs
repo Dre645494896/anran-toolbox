@@ -222,7 +222,7 @@ function closeDrawer(heading) {
   if (!drawerOpen) return;
   drawerOpen = false;
   renderDrawer();
-  (heading ? $(heading) : toggle).focus();
+  (heading ? $(heading) : toggle).focus({ preventScroll: true });
 }
 function showCategory(category) {
   if (!desktopLayout.matches && desktopCategories.some(button => button.dataset.category === category)) return;
@@ -243,7 +243,7 @@ function showCategory(category) {
   if (category === 'compress') compress.activate();
   if (category === 'assistant') assistant.activate();
   if (category === 'recommend' && !recommendationsReady) {
-    initRecommendations($('recommend-nav'), $('recommend-content'));
+    initRecommendations($('recommend-nav'), $('recommend-content'), closeDrawer);
     recommendationsReady = true;
   }
 }
@@ -258,7 +258,14 @@ function syncDesktopCategories() {
 }
 desktopLayout.addEventListener('change', syncDesktopCategories);
 syncDesktopCategories();
-for (const button of categories) button.addEventListener('click', () => showCategory(button.dataset.category));
+for (const button of categories) button.addEventListener('click', () => {
+  const { category } = button.dataset;
+  showCategory(category);
+  if (category === 'recommend' && drawerOpen) {
+    closeDrawer('recommend-title');
+    scrollTo(0, 0);
+  }
+});
 $('compress-nav').addEventListener('click', () => $('compress-title').focus());
 for (const button of buttons) button.addEventListener('click', () => {
   showCategory('translate');
@@ -272,7 +279,7 @@ toggle.addEventListener('click', () => {
 });
 closeButton.addEventListener('click', () => closeDrawer());
 backdrop.addEventListener('click', () => closeDrawer());
-for (const id of ['tool-title', 'review-title']) $(id).tabIndex = -1;
+for (const id of ['tool-title', 'review-title', 'recommend-title']) $(id).tabIndex = -1;
 mobile.addEventListener('change', () => {
   drawerOpen = false;
   renderDrawer();
@@ -282,8 +289,8 @@ drawer.addEventListener('keydown', event => {
   if (!drawerOpen) return;
   if (event.key === 'Escape') { event.preventDefault(); closeDrawer(); }
   if (event.key !== 'Tab') return;
-  const buttons = [...drawer.querySelectorAll('button:not(:disabled)')].filter(button => button.getClientRects().length);
-  const first = buttons[0], last = buttons.at(-1);
+  const controls = [...drawer.querySelectorAll('button:not(:disabled), a[href], summary')].filter(control => control.getClientRects().length);
+  const first = controls[0], last = controls.at(-1);
   if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
   else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
 });
@@ -304,8 +311,8 @@ source.addEventListener('keydown', event => {
 });
 select(active);
 const recommendationLink = /^#recommend(?:-section-\d+)?$/.test(location.hash);
-showCategory(desktopLayout.matches ? (recommendationLink ? 'recommend' : 'assistant') : 'review');
-if (recommendationLink && desktopLayout.matches) {
+showCategory(recommendationLink ? 'recommend' : desktopLayout.matches ? 'assistant' : 'review');
+if (recommendationLink) {
   $(location.hash.slice(1))?.scrollIntoView();
 }
 
