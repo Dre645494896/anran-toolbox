@@ -77,7 +77,10 @@ function rowFor(item) {
     }
     if (item.url) {
       const link = element("a", "在安然商城查看 ↗");
-      link.href = item.url;
+      const productId = item.url.match(/^https:\/\/www\.anranego\.com\/#\/goods\/detail\?id=([\w-]+)$/)?.[1];
+      link.href = isMobileDevice && productId
+        ? "https://m.anranego.com/#/pages/productList/productDetail?id=" + encodeURIComponent(productId)
+        : item.url;
       link.target = "_blank";
       link.rel = "noopener";
       details.append(link);
