@@ -1,5 +1,8 @@
-name: 发布工具箱跳转页与价格数据
+name: 发布工具箱跳转页与产品价格表
 on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/pages.yml]
   workflow_dispatch:
     inputs:
       refresh_prices:
@@ -65,6 +68,17 @@ jobs:
           await writeFile('dist/pages-redirect/price-snapshot.json', JSON.stringify(snapshot));
           JS
           fi
+      - name: 准备静态价格表
+        run: |
+          set -o pipefail
+          git -C price-release archive HEAD product-prices | tar -x -C dist/pages-redirect
+          node --input-type=module <<'JS'
+          import { readFile, writeFile } from 'node:fs/promises';
+          import { priceSnapshotScript, validatePriceSnapshot } from './price-release/product-prices.mjs';
+          const dest = 'dist/pages-redirect/';
+          const snapshot = validatePriceSnapshot(JSON.parse(await readFile(dest + 'price-snapshot.json', 'utf8')));
+          await writeFile(dest + 'product-prices/price-data.js', priceSnapshotScript(snapshot));
+          JS
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist/pages-redirect
