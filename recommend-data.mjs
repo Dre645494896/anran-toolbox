@@ -4,7 +4,7 @@ export const logoColumns = 16;
 
 export const recommendations = {
   "常用推荐": [
-    ["安然纳米产品价格表","查询安然纳米产品的售价、规格及供货状态。","/product-prices/",null],
+    ["安然纳米产品价格表","查询安然纳米产品的售价、规格及供货状态。","https://dre645494896.github.io/anran-toolbox/product-prices/",null],
     ["极简待办","记录和管理待办事项。","https://mintodo.cn/",null],
   ],
   "推荐": [
